@@ -389,6 +389,36 @@ function addPrivateMessage(msg){
 if(document.querySelector('[data-private-id="'+msg.id+'"]'))return;
 
 const box=document.createElement("div");
+box.className="msg "+(
+msg.sender_id===currentUser.id
+?"private-mine"
+:"private-theirs"
+);
+
+box.dataset.privateId=msg.id;
+
+const author=document.createElement("b");
+author.textContent=msg.sender_id===currentUser.id
+?"Ты"
+:(selectedUser?.username||"Собеседник");
+
+const content=document.createElement("div");
+content.textContent=msg.content;
+
+const time=document.createElement("div");
+time.className="time";
+time.textContent=new Date(msg.created_at).toLocaleTimeString("ru-RU",{
+hour:"2-digit",
+minute:"2-digit"
+});
+
+box.append(author,content,time);
+$("privateMessages").append(box);
+$("privateMessages").scrollTop=$("privateMessages").scrollHeight;
+}
+if(document.querySelector('[data-private-id="'+msg.id+'"]'))return;
+
+const box=document.createElement("div");
 box.className="msg";
 box.dataset.privateId=msg.id;
 
