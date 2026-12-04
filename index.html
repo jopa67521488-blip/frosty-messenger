@@ -9,22 +9,36 @@
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#09111f;color:white;font-family:Arial,sans-serif}
-.app{max-width:650px;margin:35px auto;padding:18px}
-.panel{background:#142238;border:1px solid #263d5d;border-radius:20px;padding:22px}
+.app{max-width:850px;margin:25px auto;padding:15px}
+.panel{background:#142238;border:1px solid #263d5d;border-radius:20px;padding:20px}
 h1{text-align:center;color:#55caff}
-input,button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:10px;font-size:15px}
+input,button{width:100%;padding:13px;margin:7px 0;border:0;border-radius:10px;font-size:15px}
 input{background:#0b1729;color:white;border:1px solid #29415e}
 button{background:#168bd2;color:white;font-weight:bold;cursor:pointer}
 button:hover{background:#0874b5}
+button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#30445e}
 .hidden{display:none!important}
-#messages{height:350px;overflow-y:auto;background:#0b1729;border-radius:13px;padding:12px}
+#messages,#privateMessages{height:350px;overflow-y:auto;background:#0b1729;border-radius:13px;padding:12px}
 .msg{background:#1b3552;padding:11px;margin:9px 0;border-radius:12px;overflow-wrap:anywhere}
 .msg b{color:#61caff}
 .time{font-size:11px;color:#91a9c5;margin-top:5px}
 #status{color:#58d69a;text-align:center;font-size:13px}
 #online{color:#58d69a;font-size:13px;margin:12px 0}
 #notice{text-align:center;color:#ffca70;font-size:13px}
+.tabs{display:flex;gap:7px;margin:15px 0}
+.tabs button{flex:1;padding:12px 5px;font-size:13px}
+.tabs button.active{background:#168bd2}
+.user{display:flex;align-items:center;gap:12px;background:#0b1729;padding:12px;border-radius:12px;margin:8px 0;cursor:pointer}
+.user:hover{background:#203b5a}
+.avatar{width:43px;height:43px;border-radius:50%;background:#29415e;display:flex;align-items:center;justify-content:center;object-fit:cover;color:#55caff;font-size:20px;flex-shrink:0}
+.user-info{flex:1;min-width:0}
+.user-info b{color:#61caff}
+.small{font-size:12px;color:#91a9c5;margin-top:4px}
+#profileAvatar{width:90px;height:90px;border-radius:50%;object-fit:cover;background:#29415e;display:block;margin:12px auto}
+#privateHeader{display:flex;align-items:center;gap:10px;margin:10px 0}
+#privateHeader button{width:auto;margin-left:auto}
+.empty{text-align:center;color:#91a9c5;padding:25px}
 </style>
 </head>
 <body>
@@ -33,10 +47,10 @@ button:hover{background:#0874b5}
 <h1>❄ FrOsTy Messenger</h1>
 
 <div id="auth">
-<h3 id="authTitle">Создать аккаунт</h3>
+<h3>Войти или создать аккаунт</h3>
 <input id="email" type="email" placeholder="Твоя почта">
-<input id="password" type="password" placeholder="Пароль (минимум 6 символов)">
-<input id="username" maxlength="20" placeholder="Твой никнейм">
+<input id="password" type="password" placeholder="Пароль">
+<input id="username" maxlength="20" placeholder="Твой никнейм (для регистрации)">
 <button id="register">Зарегистрироваться</button>
 <button id="login" class="secondary">Войти в аккаунт</button>
 <p id="notice"></p>
@@ -45,9 +59,43 @@ button:hover{background:#0874b5}
 <div id="chat" class="hidden">
 <p id="status">🟢 Подключение...</p>
 <div id="online">Участники онлайн: 1</div>
+
+<div class="tabs">
+<button class="active" data-tab="group">🌍 Общий чат</button>
+<button data-tab="private">💬 Личные</button>
+<button data-tab="profile">👤 Профиль</button>
+</div>
+
+<section id="group">
 <div id="messages"></div>
 <input id="message" maxlength="2000" placeholder="Напиши сообщение...">
 <button id="send">Отправить ❄️</button>
+</section>
+
+<section id="private" class="hidden">
+<input id="userSearch" placeholder="Найти пользователя по нику...">
+<div id="userList"><div class="empty">Загружаем пользователей...</div></div>
+
+<div id="privateChat" class="hidden">
+<div id="privateHeader">
+<button id="backUsers" class="secondary">← Назад</button>
+<strong id="privateName">Собеседник</strong>
+</div>
+<div id="privateMessages"></div>
+<input id="privateInput" maxlength="2000" placeholder="Личное сообщение...">
+<button id="privateSend">Отправить ❄️</button>
+</div>
+</section>
+
+<section id="profile" class="hidden">
+<h3 style="text-align:center">Мой профиль</h3>
+<img id="profileAvatar" alt="Аватар">
+<input id="avatarUrl" placeholder="Ссылка на аватарку (https://...)">
+<input id="profileName" maxlength="20" placeholder="Твой никнейм">
+<button id="saveProfile">Сохранить профиль</button>
+<p id="profileNotice" class="small"></p>
+</section>
+
 <button id="logout" class="secondary">Выйти из аккаунта</button>
 </div>
 </div>
@@ -55,21 +103,52 @@ button:hover{background:#0874b5}
 
 <script>
 const SUPABASE_URL = "https://ptzyntabuxhymkapsulg.supabase.co";
-const SUPABASE_KEY = "sb_publishable_gxCiXTRK7kEU7ZKFTEcBPw_i_Uqj4kq";
+const SUPABASE_KEY = "ВСТАВЬ_СВОЙ_PUBLISHABLE_KEY";
 
 const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
-
 const $ = id => document.getElementById(id);
+
 let currentUser = null;
 let username = "";
+let avatarUrl = "";
 let chatChannel = null;
 let presenceChannel = null;
+let privateChannel = null;
+let selectedUser = null;
+let allUsers = [];
 
 function notice(text){$("notice").textContent=text;}
 
 function showChat(show){
 $("auth").classList.toggle("hidden",show);
 $("chat").classList.toggle("hidden",!show);
+}
+
+function safeAvatar(url){
+return typeof url==="string" && /^https?:\/\//i.test(url);
+}
+
+function avatarElement(url,name){
+const img=document.createElement("img");
+img.className="avatar";
+img.alt="";
+if(safeAvatar(url)){
+img.src=url;
+img.onerror=()=>{img.removeAttribute("src");img.alt="❄";};
+}else{
+img.alt=(name||"?").charAt(0).toUpperCase();
+}
+return img;
+}
+
+function switchTab(tab){
+["group","private","profile"].forEach(name=>{
+$(name).classList.toggle("hidden",name!==tab);
+});
+document.querySelectorAll(".tabs button").forEach(button=>{
+button.classList.toggle("active",button.dataset.tab===tab);
+});
+if(tab==="private")loadUsers();
 }
 
 async function register(){
@@ -90,39 +169,101 @@ options:{data:{username:name}}
 if(error){notice(error.message);return;}
 
 if(data.session){
-username=name;
 currentUser=data.user;
+username=name;
 await startChat();
 }else{
-notice("Аккаунт создан! Подтверди почту по ссылке из письма, затем войди.");
+notice("Аккаунт создан. Войди после завершения регистрации.");
 }
 }
 
 async function login(){
 const email=$("email").value.trim();
 const password=$("password").value;
-
 const {data,error}=await db.auth.signInWithPassword({email,password});
 
 if(error){notice(error.message);return;}
 
 currentUser=data.user;
-username=data.user.user_metadata.username || email.split("@")[0];
 await startChat();
 }
 
 async function logout(){
 if(chatChannel)await db.removeChannel(chatChannel);
 if(presenceChannel)await db.removeChannel(presenceChannel);
+if(privateChannel)await db.removeChannel(privateChannel);
 await db.auth.signOut();
 currentUser=null;
+selectedUser=null;
 showChat(false);
 notice("Ты вышел из аккаунта.");
 }
 
+async function ensureProfile(){
+const {data,error}=await db.from("profiles")
+.select("*").eq("id",currentUser.id).maybeSingle();
+
+if(error)throw error;
+
+if(data){
+username=data.username || currentUser.user_metadata.username || currentUser.email.split("@")[0];
+avatarUrl=data.avatar_url || "";
+}else{
+username=currentUser.user_metadata.username || currentUser.email.split("@")[0];
+avatarUrl="";
+const {error:insertError}=await db.from("profiles").insert({
+id:currentUser.id,
+username,
+avatar_url:avatarUrl
+});
+if(insertError)throw insertError;
+}
+
+$("profileName").value=username;
+$("avatarUrl").value=avatarUrl;
+updateProfileAvatar();
+}
+
+function updateProfileAvatar(){
+const img=$("profileAvatar");
+img.src=safeAvatar(avatarUrl)?avatarUrl:"";
+img.onerror=()=>{img.removeAttribute("src");};
+img.alt=username;
+}
+
+async function saveProfile(){
+const name=$("profileName").value.trim();
+const url=$("avatarUrl").value.trim();
+
+if(!name){$("profileNotice").textContent="Введи никнейм.";return;}
+if(url && !safeAvatar(url)){
+$("profileNotice").textContent="Ссылка должна начинаться с https:// или http://";
+return;
+}
+
+const {error}=await db.from("profiles").upsert({
+id:currentUser.id,
+username:name,
+avatar_url:url || null
+});
+
+if(error){
+$("profileNotice").textContent="Ошибка: "+error.message;
+return;
+}
+
+username=name;
+avatarUrl=url;
+$("profileNotice").textContent="Профиль сохранён! ❄️";
+updateProfileAvatar();
+}
+
 function addMessage(msg){
+if(document.querySelector('[data-message-id="'+msg.id+'"]'))return;
+
 const box=document.createElement("div");
 box.className="msg";
+box.dataset.messageId=msg.id;
 
 const author=document.createElement("b");
 author.textContent=msg.username || "Пользователь";
@@ -143,11 +284,10 @@ async function loadMessages(){
 $("messages").replaceChildren();
 
 const {data,error}=await db.from("messages")
-.select("*").order("created_at",{ascending:true})
-.limit(100);
+.select("*").order("created_at",{ascending:true}).limit(100);
 
 if(error){
-$("status").textContent="Ошибка загрузки сообщений";
+$("status").textContent="Ошибка загрузки общего чата";
 console.error(error);
 return;
 }
@@ -160,36 +300,172 @@ const content=$("message").value.trim();
 if(!content||!currentUser)return;
 
 $("send").disabled=true;
-
 const {error}=await db.from("messages").insert({
 user_id:currentUser.id,
-username:username,
-content:content
+username,
+content
 });
-
 $("send").disabled=false;
 
+if(error){alert("Не удалось отправить: "+error.message);return;}
+$("message").value="";
+}
+
+async function loadUsers(){
+const {data,error}=await db.from("profiles")
+.select("id,username,avatar_url")
+.order("username");
+
 if(error){
-alert("Не удалось отправить: "+error.message);
+$("userList").innerHTML='<div class="empty">Ошибка загрузки пользователей</div>';
+console.error(error);
 return;
 }
 
-$("message").value="";
+allUsers=(data||[]).filter(user=>user.id!==currentUser.id);
+renderUsers();
+}
+
+function renderUsers(){
+const query=$("userSearch").value.trim().toLowerCase();
+const list=$("userList");
+list.replaceChildren();
+
+const filtered=allUsers.filter(user=>
+(user.username||"").toLowerCase().includes(query)
+);
+
+if(!filtered.length){
+list.innerHTML='<div class="empty">Пользователи не найдены</div>';
+return;
+}
+
+filtered.forEach(user=>{
+const item=document.createElement("div");
+item.className="user";
+item.append(avatarElement(user.avatar_url,user.username));
+
+const info=document.createElement("div");
+info.className="user-info";
+
+const name=document.createElement("b");
+name.textContent=user.username || "Пользователь";
+
+const hint=document.createElement("div");
+hint.className="small";
+hint.textContent="Открыть личный чат";
+
+info.append(name,hint);
+item.append(info);
+item.onclick=()=>openPrivateChat(user);
+list.append(item);
+});
+}
+
+function addPrivateMessage(msg){
+if(document.querySelector('[data-private-id="'+msg.id+'"]'))return;
+
+const box=document.createElement("div");
+box.className="msg";
+box.dataset.privateId=msg.id;
+
+const author=document.createElement("b");
+author.textContent=msg.sender_id===currentUser.id?"Ты":(selectedUser?.username||"Собеседник");
+
+const content=document.createElement("div");
+content.textContent=msg.content;
+
+const time=document.createElement("div");
+time.className="time";
+time.textContent=new Date(msg.created_at).toLocaleString("ru-RU");
+
+box.append(author,content,time);
+$("privateMessages").append(box);
+$("privateMessages").scrollTop=$("privateMessages").scrollHeight;
+}
+
+async function openPrivateChat(user){
+selectedUser=user;
+$("privateName").textContent=user.username || "Пользователь";
+$("privateMessages").replaceChildren();
+$("privateChat").classList.remove("hidden");
+$("userList").classList.add("hidden");
+$("userSearch").classList.add("hidden");
+
+const {data,error}=await db.from("private_messages")
+.select("*")
+.or("sender_id.eq."+currentUser.id+",receiver_id.eq."+currentUser.id)
+.order("created_at",{ascending:true})
+.limit(500);
+
+if(error){
+alert("Ошибка загрузки личных сообщений: "+error.message);
+return;
+}
+
+(data||[]).filter(msg=>
+(msg.sender_id===currentUser.id && msg.receiver_id===user.id) ||
+(msg.sender_id===user.id && msg.receiver_id===currentUser.id)
+).forEach(addPrivateMessage);
+
+const unread=(data||[]).filter(msg=>
+msg.sender_id===user.id && msg.receiver_id===currentUser.id && !msg.read_at
+);
+
+for(const msg of unread){
+await db.from("private_messages")
+.update({read_at:new Date().toISOString()})
+.eq("id",msg.id);
+}
+}
+
+function backToUsers(){
+selectedUser=null;
+$("privateChat").classList.add("hidden");
+$("userList").classList.remove("hidden");
+$("userSearch").classList.remove("hidden");
+loadUsers();
+}
+
+async function sendPrivateMessage(){
+const content=$("privateInput").value.trim();
+if(!content||!selectedUser)return;
+
+$("privateSend").disabled=true;
+const {data,error}=await db.from("private_messages").insert({
+sender_id:currentUser.id,
+receiver_id:selectedUser.id,
+content
+}).select().single();
+
+$("privateSend").disabled=false;
+
+if(error){
+alert("Не удалось отправить личное сообщение: "+error.message);
+return;
+}
+
+addPrivateMessage(data);
+$("privateInput").value="";
 }
 
 async function startChat(){
 showChat(true);
 $("status").textContent="🟢 Ты вошёл в FrOsTy";
+
+try{
+await ensureProfile();
+}catch(error){
+console.error(error);
+alert("Ошибка профиля: "+error.message);
+}
+
 await loadMessages();
 
 chatChannel=db.channel("public-messages")
 .on("postgres_changes",{
-event:"INSERT",
-schema:"public",
-table:"messages"
-},payload=>{
-addMessage(payload.new);
-})
+event:"INSERT",schema:"public",table:"messages"
+},payload=>addMessage(payload.new))
 .subscribe();
 
 presenceChannel=db.channel("online-users",{
@@ -197,35 +473,57 @@ config:{presence:{key:currentUser.id}}
 });
 
 presenceChannel
-.on("presence", {event:"sync"},()=>{
-const state=presenceChannel.presenceState();
-const count=Object.keys(state).length;
+.on("presence",{event:"sync"},()=>{
+const count=Object.keys(presenceChannel.presenceState()).length;
 $("online").textContent="🟢 Участники онлайн: "+count;
 })
 .subscribe(async status=>{
 if(status==="SUBSCRIBED"){
 await presenceChannel.track({
-username:username,
+username,
 online_at:new Date().toISOString()
 });
 }
 });
+
+privateChannel=db.channel("private-messages-"+currentUser.id)
+.on("postgres_changes",{
+event:"INSERT",schema:"public",table:"private_messages"
+},payload=>{
+const msg=payload.new;
+if(!selectedUser)return;
+const isOurChat=
+(msg.sender_id===currentUser.id && msg.receiver_id===selectedUser.id) ||
+(msg.sender_id===selectedUser.id && msg.receiver_id===currentUser.id);
+if(isOurChat)addPrivateMessage(msg);
+})
+.subscribe();
 }
 
 $("register").onclick=register;
 $("login").onclick=login;
 $("send").onclick=sendMessage;
 $("logout").onclick=logout;
+$("privateSend").onclick=sendPrivateMessage;
+$("backUsers").onclick=backToUsers;
+$("saveProfile").onclick=saveProfile;
+$("userSearch").addEventListener("input",renderUsers);
 
 $("message").addEventListener("keydown",e=>{
 if(e.key==="Enter")sendMessage();
 });
+$("privateInput").addEventListener("keydown",e=>{
+if(e.key==="Enter")sendPrivateMessage();
+});
 
-db.auth.getSession().then(async({data})=>{
+document.querySelectorAll(".tabs button").forEach(button=>{
+button.onclick=()=>switchTab(button.dataset.tab);
+});
+
+db.auth.getSession().then(async({data,error})=>{
+if(error){console.error(error);return;}
 if(data.session){
 currentUser=data.session.user;
-username=currentUser.user_metadata.username ||
-currentUser.email.split("@")[0];
 await startChat();
 }
 });
