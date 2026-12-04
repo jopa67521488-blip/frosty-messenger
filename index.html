@@ -1,907 +1,490 @@
+
 <!DOCTYPE html>
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#091321">
-<title>❄ FrOsTy ❄</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>❄ FrOsTy — Messenger</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
-:root{--bg:#08111f;--panel:#101d30;--panel2:#14243a;--line:#253953;--text:#edf5ff;--muted:#91a6bf;--blue:#55a8ff;--blue2:#2479d2;--danger:#ff6374;--green:#42d6a0;--shadow:0 18px 50px #0005}
-*{box-sizing:border-box}html,body{height:100%;margin:0}body{font-family:Inter,Segoe UI,Arial,sans-serif;background:radial-gradient(circle at 20% 0%,#132945 0,#08111f 48%,#060d18 100%);color:var(--text);overflow:hidden}button,input,textarea{font:inherit}button{border:0;cursor:pointer;color:var(--text);background:var(--blue2);padding:10px 14px;border-radius:12px;transition:.18s}button:hover{filter:brightness(1.12);transform:translateY(-1px)}button:disabled{opacity:.5;cursor:not-allowed;transform:none}.secondary{background:#263b56}.ghost{background:transparent;border:1px solid var(--line)}.danger{background:#9e3346}.success{background:#147b62}.muted{color:var(--muted)}small{color:var(--muted)}input,textarea{width:100%;border:1px solid var(--line);background:#091626;color:var(--text);padding:12px 13px;border-radius:12px;outline:none}input:focus,textarea:focus{border-color:var(--blue);box-shadow:0 0 0 3px #55a8ff20}#snowCanvas{position:fixed;inset:0;pointer-events:none;z-index:0;opacity:.5}.app-shell{position:relative;z-index:1;height:100%;display:flex;flex-direction:column}.topbar{height:66px;display:flex;align-items:center;justify-content:space-between;padding:0 22px;background:#0a1728d9;border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}.brand{font-weight:900;letter-spacing:1.5px;font-size:21px}.top-actions{display:flex;align-items:center;gap:9px}.status{font-size:12px;color:var(--green)}.layout{flex:1;min-height:0;display:grid;grid-template-columns:270px 1fr;gap:15px;padding:15px;max-width:1500px;width:100%;margin:auto}.sidebar,.main{background:#0d1a2bdc;border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);min-height:0}.sidebar{display:flex;flex-direction:column;padding:14px;gap:12px;overflow:auto}.user-mini{display:flex;gap:10px;align-items:center;padding:10px;border-radius:14px;background:var(--panel2)}.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;background:#284968;display:grid;place-items:center;flex:none;font-weight:800}.avatar.large{width:76px;height:76px;font-size:25px}.nav{display:grid;gap:7px}.nav button{text-align:left;background:transparent;border:1px solid transparent;color:#bfd0e4}.nav button.active,.nav button:hover{background:#17304e;border-color:#2b4d70;color:white}.sidebar-bottom{margin-top:auto;display:grid;gap:8px}.main{position:relative;display:flex;flex-direction:column;overflow:hidden}.page{display:none;min-height:0;height:100%;flex-direction:column}.page.active{display:flex}.page-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:17px 19px;border-bottom:1px solid var(--line)}.page-head h2{margin:0;font-size:18px}.page-head .sub{font-size:12px;color:var(--muted);margin-top:4px}.messages{flex:1;min-height:0;overflow:auto;padding:17px;display:flex;flex-direction:column;gap:10px}.bubble{max-width:min(76%,620px);padding:10px 13px;border-radius:15px;background:#172941;border:1px solid #2a405b;overflow-wrap:anywhere;align-self:flex-start}.bubble.mine{align-self:flex-end;background:#164477;border-color:#2868a8}.bubble .meta{font-size:11px;color:#a8bed6;margin-bottom:5px;display:flex;gap:8px;align-items:center}.bubble .body{white-space:pre-wrap;line-height:1.4}.bubble audio{width:min(270px,65vw);height:36px;margin-top:5px}.composer{padding:12px 15px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:flex-end}.composer input{flex:1;min-width:0}.composer button{white-space:nowrap}.voice-btn{background:#25405d}.voice-btn.recording{background:#a94454;animation:pulse 1.2s infinite}@keyframes pulse{50%{box-shadow:0 0 0 6px #ff637433}}.private-layout{display:grid;grid-template-columns:245px 1fr;min-height:0;flex:1}.people{border-right:1px solid var(--line);padding:12px;overflow:auto;display:flex;flex-direction:column;gap:9px}.people-list{display:grid;gap:6px;overflow:auto}.person{display:flex;align-items:center;gap:9px;text-align:left;background:#12243a;border:1px solid transparent;padding:9px;border-radius:12px}.person.selected{border-color:var(--blue);background:#173454}.person .person-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.private-chat{min-height:0;display:flex;flex-direction:column}.empty{margin:auto;text-align:center;color:var(--muted);padding:25px}.profile-box{max-width:540px;width:calc(100% - 35px);margin:25px auto;display:grid;gap:13px}.profile-top{display:flex;align-items:center;gap:15px}.admin-list{padding:16px;overflow:auto;display:grid;gap:9px}.admin-user{display:flex;align-items:center;justify-content:space-between;gap:10px;background:#14253b;border:1px solid var(--line);border-radius:13px;padding:11px}.admin-user .user-details{min-width:0}.admin-user .user-details div{overflow-wrap:anywhere}.auth-wrap{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:18px;background:linear-gradient(140deg,#07101eee,#0b1c31ee)}.auth-card{width:min(430px,100%);background:#0f1e32;border:1px solid var(--line);border-radius:22px;padding:25px;box-shadow:var(--shadow)}.auth-card h1{text-align:center;margin:0 0 5px}.auth-card p{text-align:center;color:var(--muted);margin:0 0 20px}.auth-card form{display:grid;gap:10px}.auth-switch{display:flex;gap:8px;margin-bottom:15px}.auth-switch button{flex:1}.auth-error{color:#ff9eaa;min-height:18px;font-size:13px}.hidden{display:none!important}.toast{position:fixed;z-index:20;right:18px;bottom:18px;background:#18314d;border:1px solid #3a5d7e;padding:12px 16px;border-radius:12px;box-shadow:var(--shadow);max-width:min(400px,90vw)}.call-overlay{position:fixed;inset:0;z-index:15;background:#030914df;backdrop-filter:blur(10px);display:grid;place-items:center;padding:18px}.call-card{width:min(380px,100%);text-align:center;padding:27px;background:#10223a;border:1px solid #426286;border-radius:24px;box-shadow:var(--shadow)}.call-card .avatar{margin:0 auto 13px;width:84px;height:84px;font-size:28px}.call-card h2{margin:5px 0}.call-actions{display:flex;justify-content:center;gap:12px;margin-top:22px}.call-actions button{min-width:112px}.timer{font-size:12px;color:#ffd2d7}.hint{padding:0 15px 10px;font-size:11px;color:var(--muted)}.avatar-img{width:100%;height:100%;border-radius:50%;object-fit:cover}
-@media(max-width:760px){.topbar{padding:0 12px}.brand{font-size:18px}.top-actions .status{display:none}.layout{grid-template-columns:1fr;padding:8px;gap:8px}.sidebar{padding:8px;flex-direction:row;align-items:center;gap:7px;overflow:auto;min-height:64px}.user-mini{display:none}.nav{display:flex;gap:5px}.nav button{padding:9px 10px;white-space:nowrap;font-size:12px}.sidebar-bottom{display:flex;margin:0 0 0 auto}.sidebar-bottom button{padding:8px;font-size:12px;white-space:nowrap}.private-layout{grid-template-columns:110px 1fr}.people{padding:7px}.person{padding:7px;display:block;text-align:center}.person .avatar{margin:auto auto 5px}.person .person-name{font-size:11px}.bubble{max-width:90%}.composer{padding:9px;gap:5px}.composer button{padding:10px 9px;font-size:12px}.page-head{padding:12px}.page-head h2{font-size:16px}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{
+ background:#080b18;color:#fff;font-family:Arial,sans-serif;
+ min-height:100vh;overflow-x:hidden
+}
+:root{--blue:#667aff;--purple:#a16bff;--panel:#11172a}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
+button,input{font:inherit}
+button{cursor:pointer;border:0}
+.app{position:relative;z-index:1;max-width:1250px;margin:auto;padding:22px}
+header{
+ display:flex;align-items:center;justify-content:space-between;
+ padding:15px 20px;background:#11172add;border:1px solid #293354;
+ border-radius:18px;margin-bottom:20px;gap:12px;flex-wrap:wrap
+}
+.logo{font-size:27px;font-weight:bold;color:#aab8ff}
+.logo span{color:#b18aff}
+.status{color:#8f9bb9;font-size:13px}
+.layout{display:grid;grid-template-columns:280px 1fr;gap:18px}
+.panel{
+ background:#11172aee;border:1px solid #293354;border-radius:18px;
+ padding:18px;min-width:0
+}
+h2{font-size:19px;margin-bottom:15px}
+input{
+ width:100%;padding:13px 15px;border-radius:11px;
+ border:1px solid #344267;background:#0b1020;color:white;
+ outline:none;margin:6px 0
+}
+input:focus{border-color:var(--blue)}
+.btn{
+ padding:12px 16px;border-radius:11px;color:white;
+ background:linear-gradient(110deg,var(--blue),var(--purple));
+ font-weight:bold;transition:.2s
+}
+.btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+.btn.secondary{background:#242d49}
+.btn.danger{background:#9e3b59}
+.auth{max-width:420px;margin:80px auto}
+.auth .panel{padding:27px}
+.auth h1{text-align:center;margin-bottom:8px;color:#b4bdff}
+.auth p{text-align:center;color:#8f9bb9;margin-bottom:20px}
+.auth .btn{width:100%;margin-top:8px}
+.tabs{display:flex;gap:8px;margin-bottom:15px}
+.tabs button{flex:1}
+.user{
+ padding:11px;border-radius:11px;background:#1a2340;
+ margin:7px 0;cursor:pointer;display:flex;align-items:center;gap:10px;
+ border:1px solid transparent
+}
+.user:hover,.user.active{border-color:#7184ff;background:#222e51}
+.avatar{
+ width:38px;height:38px;border-radius:50%;object-fit:cover;
+ background:linear-gradient(135deg,#657bff,#a36bff);
+ display:flex;align-items:center;justify-content:center;
+ font-weight:bold;flex-shrink:0
+}
+.user small{display:block;color:#8794b5;margin-top:3px}
+.chat{display:flex;flex-direction:column;height:610px}
+.chat-head{padding-bottom:14px;border-bottom:1px solid #293354}
+.messages{
+ flex:1;overflow-y:auto;padding:14px 3px;display:flex;
+ flex-direction:column;gap:10px
+}
+.message{
+ max-width:78%;padding:11px 14px;border-radius:14px;
+ background:#202b4a;align-self:flex-start;overflow-wrap:anywhere
+}
+.message.mine{
+ align-self:flex-end;background:linear-gradient(120deg,#5268d9,#7951c2)
+}
+.message b{font-size:12px;color:#c0caff;display:block;margin-bottom:5px}
+.message small{display:block;text-align:right;color:#c1c8e5;margin-top:6px;font-size:10px}
+.send{display:flex;gap:8px;padding-top:12px}
+.send input{margin:0;flex:1;min-width:0}
+.hidden{display:none!important}
+.profile-box{display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.profile-box .avatar{width:52px;height:52px}
+.muted{color:#8996b6;font-size:13px}
+.admin{margin-top:20px;padding-top:15px;border-top:1px solid #293354}
+#toast{
+ position:fixed;bottom:20px;left:50%;transform:translateX(-50%);
+ background:#29375e;padding:12px 20px;border-radius:12px;
+ z-index:10;display:none
+}
+@media(max-width:750px){
+ .layout{grid-template-columns:1fr}
+ .chat{height:65vh}
+ .app{padding:10px}
+ header{padding:13px}
+ .message{max-width:90%}
+}
 </style>
 </head>
 <body>
-<canvas id="snowCanvas"></canvas>
-<div class="app-shell" id="appShell">
-  <header class="topbar">
-    <div class="brand">❄ FrOsTy ❄</div>
-    <div class="top-actions">
-      <span class="status" id="onlineStatus">● подключение…</span>
-      <button class="ghost" id="soundToggle">🔔 Звук: вкл.</button>
-      <button class="secondary" id="logoutBtn">Выйти</button>
-    </div>
-  </header>
-  <div class="layout">
-    <aside class="sidebar">
-      <div class="user-mini">
-        <div class="avatar" id="miniAvatar">F</div>
-        <div style="min-width:0"><b id="miniName">Пользователь</b><div class="muted" style="font-size:11px">В сети</div></div>
-      </div>
-      <nav class="nav">
-        <button class="active" data-page="globalPage">🌐 Общий чат</button>
-        <button data-page="privatePage">✉ Личные</button>
-        <button data-page="profilePage">👤 Профиль</button>
-        <button data-page="adminPage" id="adminNav" class="hidden">🛡 Админка</button>
-      </nav>
-      <div class="sidebar-bottom"><button class="secondary" id="soundSideBtn">🎵 Рингтон</button></div>
-    </aside>
-    <main class="main">
-      <section class="page active" id="globalPage">
-        <div class="page-head"><div><h2>🌐 Общий чат</h2><div class="sub">Сообщение FrOsTy</div></div><span class="muted" id="globalCount"></span></div>
-        <div class="messages" id="globalMessages"></div>
-        <div class="composer">
-          <input id="globalInput" placeholder="Напиши сообщение..." maxlength="3000">
-          <button class="voice-btn" id="globalVoiceBtn" title="Записать голосовое">🎙</button>
-          <button id="globalSendBtn">Отправить ➤</button>
-        </div>
-        <div class="hint" id="globalRecordHint"></div>
-      </section>
+<canvas id="snow"></canvas>
+<div class="app">
+<header>
+ <div class="logo">❄ <span>FrOsTy</span> ❄</div>
+ <div class="status" id="status">Не авторизован</div>
+ <button class="btn secondary hidden" id="logoutBtn" onclick="logout()">Выйти</button>
+</header>
 
-      <section class="page" id="privatePage">
-        <div class="page-head"><div><h2>✉ Личные сообщения</h2><div class="sub">Переписка один на один</div></div></div>
-        <div class="private-layout">
-          <div class="people">
-            <input id="userSearch" placeholder="Найти пользователя...">
-            <div class="people-list" id="peopleList"></div>
-          </div>
-          <div class="private-chat">
-            <div class="page-head" id="privateHead">
-              <div><h2 id="privateTitle">Выбери собеседника</h2><div class="sub" id="privateSub">Найди пользователя слева</div></div>
-              <button class="ghost hidden" id="callBtn">📞 Позвонить</button>
-            </div>
-            <div class="messages" id="privateMessages"><div class="empty">❄ Выбери пользователя, чтобы начать общение</div></div>
-            <div class="composer">
-              <input id="privateInput" placeholder="Личное сообщение..." maxlength="3000" disabled>
-              <button class="voice-btn" id="privateVoiceBtn" disabled>🎙</button>
-              <button id="privateSendBtn" disabled>➤</button>
-            </div>
-            <div class="hint" id="privateRecordHint"></div>
-          </div>
-        </div>
-      </section>
-
-      <section class="page" id="profilePage">
-        <div class="page-head"><div><h2>👤 Мой профиль</h2><div class="sub">Настройки аккаунта</div></div></div>
-        <div class="profile-box">
-          <div class="profile-top"><div class="avatar large" id="profileAvatar">F</div><div><h2 id="profileName">Пользователь</h2><small id="profileEmail"></small></div></div>
-          <label>Никнейм</label><input id="profileUsername" maxlength="24" placeholder="Твой ник">
-          <label>Ссылка на аватарку</label><input id="profileAvatarUrl" placeholder="https://...">
-          <button id="saveProfileBtn">Сохранить профиль</button>
-          <div class="muted" id="profileMessage"></div>
-        </div>
-      </section>
-
-      <section class="page" id="adminPage">
-        <div class="page-head"><div><h2>🛡 Админ-панель</h2><div class="sub">Управление пользователями</div></div><button class="secondary" id="refreshAdminBtn">Обновить</button></div>
-        <div class="admin-list" id="adminUsers"><div class="empty">Загрузка...</div></div>
-      </section>
-    </main>
+<section class="auth" id="auth">
+ <div class="panel">
+  <h1>❄ FrOsTy</h1>
+  <p>Твой мессенджер</p>
+  <div class="tabs">
+   <button class="btn" id="loginTab" onclick="setAuthMode('login')">Вход</button>
+   <button class="btn secondary" id="registerTab" onclick="setAuthMode('register')">Регистрация</button>
   </div>
-</div>
+  <input id="email" type="email" placeholder="Электронная почта">
+  <input id="password" type="password" placeholder="Пароль">
+  <input id="username" placeholder="Имя пользователя" class="hidden">
+  <button class="btn" id="authButton" onclick="authenticate()">Войти</button>
+  <p class="muted" id="authInfo" style="margin-top:15px">Войди в свой аккаунт FrOsTy</p>
+ </div>
+</section>
 
-<div class="auth-wrap" id="authWrap">
-  <div class="auth-card">
-    <h1>❄ FrOsTy ❄</h1>
-    <p>Твой уютный мессенджер</p>
-    <div class="auth-switch"><button id="showLogin">Войти</button><button class="secondary" id="showRegister">Регистрация</button></div>
-    <form id="authForm">
-      <input id="authEmail" type="email" placeholder="Электронная почта" required>
-      <input id="authPassword" type="password" placeholder="Пароль (минимум 6 символов)" minlength="6" required>
-      <input id="authUsername" class="hidden" placeholder="Придумай никнейм" maxlength="24">
-      <button id="authSubmit" type="submit">Войти</button>
-      <div class="auth-error" id="authError"></div>
-    </form>
+<main class="layout hidden" id="main">
+ <aside class="panel">
+  <h2>Мой профиль</h2>
+  <div class="profile-box">
+   <div class="avatar" id="myAvatar">F</div>
+   <div>
+    <b id="myName">Пользователь</b>
+    <div class="muted" id="myEmail"></div>
+   </div>
   </div>
-</div>
+  <input id="newName" placeholder="Новое имя">
+  <input id="newAvatar" placeholder="Ссылка на аватарку (URL)">
+  <button class="btn" style="width:100%" onclick="saveProfile()">Сохранить профиль</button>
 
-<div class="call-overlay hidden" id="callOverlay">
-  <div class="call-card">
-    <div class="avatar" id="callAvatar">?</div>
-    <div class="muted" id="callState">Входящий звонок</div>
-    <h2 id="callName">Пользователь</h2>
-    <div class="timer" id="callTimer"></div>
-    <div class="call-actions" id="incomingActions">
-      <button class="success" id="acceptCallBtn">Принять</button>
-      <button class="danger" id="rejectCallBtn">Отклонить</button>
-    </div>
-    <div class="call-actions hidden" id="outgoingActions">
-      <button class="danger" id="hangupBtn">Завершить</button>
-    </div>
+  <div class="admin hidden" id="adminPanel">
+   <h2>🛡 Админ-панель</h2>
+   <p class="muted">Список пользователей</p>
+   <div id="adminUsers"></div>
   </div>
-</div>
+ </aside>
 
-<div class="toast hidden" id="toast"></div>
-<audio id="remoteAudio" autoplay playsinline></audio>
+ <section class="panel chat">
+  <div class="chat-head">
+   <div class="tabs">
+    <button class="btn" id="globalTab" onclick="openGlobal()">Общий чат</button>
+    <button class="btn secondary" id="privateTab" onclick="showPrivateHint()">Личные сообщения</button>
+   </div>
+   <h2 id="chatTitle">🌍 Общий чат</h2>
+   <div class="muted" id="chatDescription">Сообщения всех пользователей</div>
+  </div>
+  <div class="messages" id="messages"></div>
+  <div class="send">
+   <input id="messageInput" placeholder="Написать сообщение..."
+    onkeydown="if(event.key==='Enter')sendMessage()">
+   <button class="btn" onclick="sendMessage()">➤</button>
+  </div>
+ </section>
+</main>
+</div>
+<div id="toast"></div>
 
 <script>
-"use strict";
-
 const SUPABASE_URL = "https://ptzyntabuxhymkapsulg.supabase.co";
 const SUPABASE_KEY = "sb_publishable_gxCiXTRK7kEU7ZKFTEcBPw_i_Uqj4kq";
 const ADMIN_UID = "69e42d0c-4237-4134-8284-e27d65623476";
 
-const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: {
-    persistSession: true,
-    autoRefreshToken: true,
-    detectSessionInUrl: true,
-    storage: window.localStorage
-  }
-});
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let currentUser = null;
+let profile = null;
+let currentMode = "global";
+let privateUser = null;
+let messageChannel = null;
+let initialized = false;
 
 const $ = id => document.getElementById(id);
 
-let currentUser = null;
-let currentProfile = null;
-let selectedUser = null;
-let allUsers = [];
-let isRegister = false;
-let soundEnabled = true;
-let appInitialized = false;
-
-let globalChannel = null;
-let privateChannel = null;
-let incomingChannel = null;
-let callChannel = null;
-
-let callPC = null;
-let localStream = null;
-let callPeer = null;
-let callId = null;
-let callRole = null;
-let callStartedAt = 0;
-let callTimerInterval = null;
-
-let ringInterval = null;
-let ringAudioContext = null;
-
-let recorder = null;
-let isStartingRecord = false;
-let recordChunks = [];
-let recordingKind = null;
-let recordingStarted = 0;
-let recordTimer = null;
-
-let seenGlobalIds = new Set();
-let seenPrivateIds = new Set();
-
-function escapeHTML(value) {
-  return String(value ?? "").replace(/[&<>"']/g, ch => ({
-    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
-  })[ch]);
+function toast(text){
+ const el=$("toast");
+ el.textContent=text;
+ el.style.display="block";
+ setTimeout(()=>el.style.display="none",3000);
 }
 
-function toast(message, duration = 3000) {
-  const el = $("toast");
-  el.textContent = message;
-  el.classList.remove("hidden");
-  clearTimeout(el._timer);
-  el._timer = setTimeout(() => el.classList.add("hidden"), duration);
+function setAuthMode(mode){
+ currentMode=mode;
+ $("username").classList.toggle("hidden",mode!=="register");
+ $("authButton").textContent=mode==="login"?"Войти":"Создать аккаунт";
+ $("loginTab").className=mode==="login"?"btn":"btn secondary";
+ $("registerTab").className=mode==="register"?"btn":"btn secondary";
+ $("authInfo").textContent=mode==="login"?"Войди в свой аккаунт FrOsTy":"Создай аккаунт FrOsTy";
 }
 
-function showError(error) {
-  console.error(error);
-  toast(error?.message || String(error), 5000);
-}
+async function authenticate(){
+ const email=$("email").value.trim();
+ const password=$("password").value;
+ if(!email||!password)return toast("Заполни почту и пароль");
 
-function setAuthError(message) {
-  $("authError").textContent = message || "";
-}
-
-function avatarHTML(profile) {
-  const name = profile?.username || "П";
-  const url = profile?.avatar_url;
-  if (url && /^https?:\/\//i.test(url)) {
-    return `<img class="avatar-img" src="${escapeHTML(url)}" alt="">`;
+ $("authButton").disabled=true;
+ try{
+  if(currentMode==="register"){
+   const username=$("username").value.trim();
+   if(!username)throw new Error("Введи имя пользователя");
+   const {data,error}=await db.auth.signUp({email,password});
+   if(error)throw error;
+   if(data.user){
+    const {error:e}=await db.from("profiles").upsert({
+     id:data.user.id,username
+    });
+    if(e)throw e;
+   }
+   toast("Регистрация выполнена. Если требуется, подтверди почту.");
+  }else{
+   const {error}=await db.auth.signInWithPassword({email,password});
+   if(error)throw error;
   }
-  return `<span>${escapeHTML(name.slice(0, 1).toUpperCase())}</span>`;
+ }catch(e){toast(e.message)}
+ finally{$("authButton").disabled=false}
 }
 
-function setAvatar(el, profile) {
-  if (el) el.innerHTML = avatarHTML(profile);
+async function logout(){
+ await db.auth.signOut();
+ currentUser=null;
+ profile=null;
+ showAuth();
 }
 
-function formatTime(date) {
-  return new Date(date).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
+function showAuth(){
+ $("auth").classList.remove("hidden");
+ $("main").classList.add("hidden");
+ $("logoutBtn").classList.add("hidden");
+ $("status").textContent="Не авторизован";
 }
 
-function formatDuration(seconds) {
-  const m = Math.floor(seconds / 60);
-  const s = seconds % 60;
-  return `${m}:${String(s).padStart(2, "0")}`;
+async function loadProfile(){
+ const {data,error}=await db.from("profiles")
+  .select("*").eq("id",currentUser.id).maybeSingle();
+ if(error)throw error;
+
+ if(!data){
+  const username=currentUser.email.split("@")[0];
+  const {data:created,error:e}=await db.from("profiles")
+   .insert({id:currentUser.id,username}).select().single();
+  if(e)throw e;
+  profile=created;
+ }else profile=data;
+
+ $("myName").textContent=profile.username||"Пользователь";
+ $("myEmail").textContent=currentUser.email;
+ $("newName").value=profile.username||"";
+ $("newAvatar").value=profile.avatar_url||"";
+
+ if(profile.avatar_url){
+  $("myAvatar").innerHTML="";
+  $("myAvatar").style.backgroundImage=`url("${profile.avatar_url}")`;
+  $("myAvatar").style.backgroundSize="cover";
+ }else{
+  $("myAvatar").style.backgroundImage="";
+  $("myAvatar").textContent=(profile.username||"F")[0].toUpperCase();
+ }
 }
 
-function showPage(pageId) {
-  document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
-  $(pageId)?.classList.add("active");
-  document.querySelectorAll(".nav button").forEach(b =>
-    b.classList.toggle("active", b.dataset.page === pageId)
+async function saveProfile(){
+ const username=$("newName").value.trim();
+ const avatar_url=$("newAvatar").value.trim();
+ if(!username)return toast("Введи имя");
+
+ const {error}=await db.from("profiles").upsert({
+  id:currentUser.id,username,avatar_url
+ });
+ if(error)return toast(error.message);
+
+ await loadProfile();
+ toast("Профиль сохранён!");
+}
+
+async function openGlobal(){
+ currentMode="global";
+ privateUser=null;
+ $("chatTitle").textContent="🌍 Общий чат";
+ $("chatDescription").textContent="Сообщения всех пользователей";
+ $("globalTab").className="btn";
+ $("privateTab").className="btn secondary";
+ await loadMessages();
+ subscribeMessages();
+}
+
+function showPrivateHint(){
+ toast("Выбери пользователя в списке админ-панели или добавь список контактов");
+}
+
+async function loadMessages(){
+ $("messages").innerHTML="";
+ let query=db.from(currentMode==="global"?"global_messages":"private_messages")
+  .select("*").order("created_at",{ascending:true}).limit(100);
+
+ if(currentMode==="private"){
+  query=query.or(
+   `and(sender_id.eq.${currentUser.id},receiver_id.eq.${privateUser.id}),and(sender_id.eq.${privateUser.id},receiver_id.eq.${currentUser.id})`
   );
-  if (pageId === "adminPage") loadAdminUsers();
+ }
+
+ const {data,error}=await query;
+ if(error)return toast(error.message);
+
+ const ids=[...new Set((data||[]).flatMap(m=>[m.user_id,m.sender_id,m.receiver_id]).filter(Boolean))];
+ let profiles={};
+ if(ids.length){
+  const {data:p}=await db.from("profiles").select("id,username").in("id",ids);
+  (p||[]).forEach(x=>profiles[x.id]=x.username);
+ }
+
+ (data||[]).forEach(m=>renderMessage(m,profiles));
+ scrollMessages();
 }
 
-document.querySelectorAll(".nav button[data-page]").forEach(button => {
-  button.addEventListener("click", () => showPage(button.dataset.page));
-});
+function renderMessage(m,profiles={}){
+ const own=currentMode==="global"?m.user_id===currentUser.id:m.sender_id===currentUser.id;
+ const sender=currentMode==="global"?m.user_id:m.sender_id;
+ const name=profiles[sender]||(sender===currentUser.id?profile.username:"Пользователь");
+ const div=document.createElement("div");
+ div.className="message"+(own?" mine":"");
 
-function playTone(freq, duration = 0.18, type = "sine") {
-  if (!soundEnabled) return;
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!ringAudioContext) ringAudioContext = new AudioCtx();
-    if (ringAudioContext.state === "suspended") ringAudioContext.resume();
-    const osc = ringAudioContext.createOscillator();
-    const gain = ringAudioContext.createGain();
-    osc.type = type;
-    osc.frequency.value = freq;
-    gain.gain.setValueAtTime(0.08, ringAudioContext.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ringAudioContext.currentTime + duration);
-    osc.connect(gain);
-    gain.connect(ringAudioContext.destination);
-    osc.start();
-    osc.stop(ringAudioContext.currentTime + duration);
-  } catch (e) {}
+ const author=document.createElement("b");
+ author.textContent=name;
+ const content=document.createElement("div");
+ content.textContent=m.content||"";
+ const time=document.createElement("small");
+ time.textContent=new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+
+ div.append(author,content,time);
+ $("messages").appendChild(div);
 }
 
-function playRingtonePreview() {
-  playTone(523.25, 0.15);
-  setTimeout(() => playTone(659.25, 0.15), 160);
-  setTimeout(() => playTone(783.99, 0.25), 320);
-}
+async function sendMessage(){
+ const content=$("messageInput").value.trim();
+ if(!content||!currentUser)return;
+ $("messageInput").value="";
 
-function startRingtone() {
-  stopRingtone();
-  playRingtonePreview();
-  ringInterval = setInterval(playRingtonePreview, 2200);
-}
-
-function stopRingtone() {
-  if (ringInterval) {
-    clearInterval(ringInterval);
-    ringInterval = null;
-  }
-}
-
-$("soundToggle").addEventListener("click", () => {
-  soundEnabled = !soundEnabled;
-  $("soundToggle").textContent = soundEnabled ? "🔔 Звук: вкл." : "🔕 Звук: выкл.";
-  if (!soundEnabled) stopRingtone();
-  else toast("Звуки включены");
-});
-
-$("soundSideBtn").addEventListener("click", () => {
-  soundEnabled = true;
-  $("soundToggle").textContent = "🔔 Звук: вкл.";
-  playRingtonePreview();
-});
-
-$("showLogin").addEventListener("click", () => {
-  isRegister = false;
-  $("authUsername").classList.add("hidden");
-  $("authUsername").required = false;
-  $("authSubmit").textContent = "Войти";
-  $("showLogin").classList.remove("secondary");
-  $("showRegister").classList.add("secondary");
-  setAuthError("");
-});
-
-$("showRegister").addEventListener("click", () => {
-  isRegister = true;
-  $("authUsername").classList.remove("hidden");
-  $("authUsername").required = true;
-  $("authSubmit").textContent = "Создать аккаунт";
-  $("showRegister").classList.remove("secondary");
-  $("showLogin").classList.add("secondary");
-  setAuthError("");
-});
-
-$("authForm").addEventListener("submit", async event => {
-  event.preventDefault();
-  const email = $("authEmail").value.trim();
-  const password = $("authPassword").value;
-  const username = $("authUsername").value.trim();
-  $("authSubmit").disabled = true;
-  setAuthError("");
-  try {
-    if (isRegister) {
-      if (username.length < 2) throw new Error("Ник должен содержать минимум 2 символа");
-      const { data, error } = await db.auth.signUp({
-        email, password, options: { data: { username } }
-      });
-      if (error) throw error;
-      if (!data.session) {
-        toast("Аккаунт создан. Теперь войди в него.");
-        $("showLogin").click();
-      } else {
-        toast("Регистрация успешна!");
-      }
-    } else {
-      const { error } = await db.auth.signInWithPassword({ email, password });
-      if (error) throw error;
-    }
-  } catch (error) {
-    setAuthError(error.message || "Ошибка авторизации");
-  } finally {
-    $("authSubmit").disabled = false;
-  }
-});
-
-$("logoutBtn").addEventListener("click", async () => {
-  if (!confirm("Выйти из аккаунта?")) return;
-  const { error } = await db.auth.signOut();
-  if (error) return showError(error);
-  location.reload();
-});
-
-async function initApp(user) {
-  if (appInitialized) return;
-  appInitialized = true;
-  currentUser = user;
-  $("authWrap").classList.add("hidden");
-  $("onlineStatus").textContent = "● в сети";
-  if (currentUser.id === ADMIN_UID) $("adminNav").classList.remove("hidden");
-
-  await loadMyProfile();
-  await loadUsersList();
-  await loadGlobalMessages();
-  subscribeGlobalMessages();
-  subscribePrivateMessages();
-  await listenForIncomingCalls();
-}
-
-async function loadMyProfile() {
-  let { data, error } = await db.from("profiles").select("*").eq("id", currentUser.id).maybeSingle();
-  if (error) showError(error);
-
-  if (!data) {
-    const fallbackName = currentUser.user_metadata?.username || currentUser.email.split("@")[0];
-    const { data: inserted } = await db
-      .from("profiles")
-      .upsert({ id: currentUser.id, username: fallbackName })
-      .select()
-      .single();
-    data = inserted || { id: currentUser.id, username: fallbackName, avatar_url: "" };
-  }
-  currentProfile = data;
-  updateProfileUI();
-}
-
-function updateProfileUI() {
-  $("miniName").textContent = currentProfile.username;
-  setAvatar($("miniAvatar"), currentProfile);
-  $("profileName").textContent = currentProfile.username;
-  $("profileEmail").textContent = currentUser.email;
-  $("profileUsername").value = currentProfile.username || "";
-  $("profileAvatarUrl").value = currentProfile.avatar_url || "";
-  setAvatar($("profileAvatar"), currentProfile);
-}
-
-$("saveProfileBtn").addEventListener("click", async () => {
-  const username = $("profileUsername").value.trim();
-  const avatar_url = $("profileAvatarUrl").value.trim();
-  if (username.length < 2) return toast("Никнейм должен быть не короче 2 символов");
-
-  $("saveProfileBtn").disabled = true;
-  try {
-    const { data, error } = await db
-      .from("profiles")
-      .update({ username, avatar_url: avatar_url || null })
-      .eq("id", currentUser.id)
-      .select()
-      .single();
-    if (error) throw error;
-    currentProfile = data;
-    updateProfileUI();
-    $("profileMessage").textContent = "Профиль обновлён!";
-    toast("Профиль сохранён");
-  } catch (error) {
-    showError(error);
-  } finally {
-    $("saveProfileBtn").disabled = false;
-  }
-});
-
-async function getVoiceUrl(path) {
-  if (!path) return "";
-  if (/^https?:\/\//i.test(path)) return path;
-  const { data } = await db.storage.from("frosty-voice").createSignedUrl(path, 3600);
-  return data?.signedUrl || "";
-}
-
-async function renderBubble(msg, isMine, authorName) {
-  const div = document.createElement("div");
-  div.className = "bubble" + (isMine ? " mine" : "");
-
-  const meta = document.createElement("div");
-  meta.className = "meta";
-  meta.innerHTML = `<b>${escapeHTML(authorName)}</b><span>${formatTime(msg.created_at)}</span>`;
-  div.appendChild(meta);
-
-  if (msg.media_url) {
-    const audio = document.createElement("audio");
-    audio.controls = true;
-    audio.src = await getVoiceUrl(msg.media_url);
-    div.appendChild(audio);
-  } else {
-    const body = document.createElement("div");
-    body.className = "body";
-    body.textContent = msg.content || "";
-    div.appendChild(body);
-  }
-  return div;
-}
-
-async function loadGlobalMessages() {
-  const box = $("globalMessages");
-  box.innerHTML = '<div class="empty">Загрузка сообщений...</div>';
-
-  const { data, error } = await db
-    .from("global_messages")
-    .select("*, profiles(username)")
-    .order("created_at", { ascending: true })
-    .limit(100);
-
-  if (error) {
-    box.innerHTML = `<div class="empty">${escapeHTML(error.message)}</div>`;
-    return;
-  }
-
-  seenGlobalIds.clear();
-  box.innerHTML = "";
-  for (const msg of (data || [])) {
-    seenGlobalIds.add(msg.id);
-    const isMine = msg.user_id === currentUser.id;
-    const name = msg.profiles?.username || "Пользователь";
-    box.appendChild(await renderBubble(msg, isMine, name));
-  }
-  $("globalCount").textContent = `${(data || []).length} сообщ.`;
-  box.scrollTop = box.scrollHeight;
-}
-
-function subscribeGlobalMessages() {
-  if (globalChannel) db.removeChannel(globalChannel);
-  globalChannel = db
-    .channel("frosty-global")
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "global_messages" }, async ({ new: msg }) => {
-      if (seenGlobalIds.has(msg.id)) return;
-      seenGlobalIds.add(msg.id);
-
-      const { data: prof } = await db.from("profiles").select("username").eq("id", msg.user_id).maybeSingle();
-      const isMine = msg.user_id === currentUser.id;
-      const box = $("globalMessages");
-      box.appendChild(await renderBubble(msg, isMine, prof?.username || "Пользователь"));
-      box.scrollTop = box.scrollHeight;
-      if (!isMine) playTone(600, 0.12);
-    })
-    .subscribe();
-}
-
-async function sendGlobalText() {
-  const input = $("globalInput");
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = "";
-
-  const { data, error } = await db
-    .from("global_messages")
-    .insert({ user_id: currentUser.id, content: text })
-    .select()
-    .single();
-
-  if (error) return showError(error);
-  if (data && !seenGlobalIds.has(data.id)) {
-    seenGlobalIds.add(data.id);
-    const box = $("globalMessages");
-    box.appendChild(await renderBubble(data, true, currentProfile.username));
-    box.scrollTop = box.scrollHeight;
-  }
-}
-
-$("globalSendBtn").addEventListener("click", sendGlobalText);
-$("globalInput").addEventListener("keydown", e => {
-  if (e.key === "Enter") sendGlobalText();
-});
-
-async function loadUsersList() {
-  const { data, error } = await db
-    .from("profiles")
-    .select("id, username, avatar_url")
-    .neq("id", currentUser.id)
-    .order("username", { ascending: true });
-  if (error) return showError(error);
-  allUsers = data || [];
-  renderPeopleList(allUsers);
-}
-
-function renderPeopleList(users) {
-  const list = $("peopleList");
-  list.innerHTML = "";
-  for (const user of users) {
-    const btn = document.createElement("button");
-    btn.className = "person" + (selectedUser?.id === user.id ? " selected" : "");
-    btn.innerHTML = `<div class="avatar">${avatarHTML(user)}</div><span class="person-name">${escapeHTML(user.username)}</span>`;
-    btn.addEventListener("click", () => selectPrivateUser(user));
-    list.appendChild(btn);
-  }
-}
-
-$("userSearch").addEventListener("input", e => {
-  const q = e.target.value.trim().toLowerCase();
-  renderPeopleList(allUsers.filter(u => u.username.toLowerCase().includes(q)));
-});
-
-async function selectPrivateUser(user) {
-  selectedUser = user;
-  renderPeopleList(allUsers);
-  $("privateTitle").textContent = user.username;
-  $("privateSub").textContent = "Личный чат";
-  $("callBtn").classList.remove("hidden");
-  $("privateInput").disabled = false;
-  $("privateVoiceBtn").disabled = false;
-  $("privateSendBtn").disabled = false;
-  await loadPrivateMessages();
-}
-
-async function loadPrivateMessages() {
-  if (!selectedUser) return;
-  const box = $("privateMessages");
-  box.innerHTML = '<div class="empty">Загрузка...</div>';
-
-  const { data, error } = await db
-    .from("private_messages")
-    .select("*")
-    .or(`and(sender_id.eq.${currentUser.id},receiver_id.eq.${selectedUser.id}),and(sender_id.eq.${selectedUser.id},receiver_id.eq.${currentUser.id})`)
-    .order("created_at", { ascending: true })
-    .limit(100);
-
-  if (error) {
-    box.innerHTML = `<div class="empty">${escapeHTML(error.message)}</div>`;
-    return;
-  }
-
-  seenPrivateIds.clear();
-  box.innerHTML = "";
-  for (const msg of (data || [])) {
-    seenPrivateIds.add(msg.id);
-    const isMine = msg.sender_id === currentUser.id;
-    const name = isMine ? currentProfile.username : selectedUser.username;
-    box.appendChild(await renderBubble(msg, isMine, name));
-  }
-  box.scrollTop = box.scrollHeight;
-}
-
-function subscribePrivateMessages() {
-  if (privateChannel) db.removeChannel(privateChannel);
-  privateChannel = db
-    .channel("frosty-private-" + currentUser.id)
-    .on("postgres_changes", { event: "INSERT", schema: "public", table: "private_messages" }, async ({ new: msg }) => {
-      if (seenPrivateIds.has(msg.id)) return;
-      const involvesMe = msg.sender_id === currentUser.id || msg.receiver_id === currentUser.id;
-      if (!involvesMe) return;
-      seenPrivateIds.add(msg.id);
-
-      if (msg.sender_id !== currentUser.id) {
-        playTone(720, 0.14);
-        if (!selectedUser || selectedUser.id !== msg.sender_id) {
-          toast("Новое личное сообщение");
-        }
-      }
-
-      if (selectedUser && (msg.sender_id === selectedUser.id || msg.receiver_id === selectedUser.id)) {
-        const isMine = msg.sender_id === currentUser.id;
-        const name = isMine ? currentProfile.username : selectedUser.username;
-        const box = $("privateMessages");
-        box.appendChild(await renderBubble(msg, isMine, name));
-        box.scrollTop = box.scrollHeight;
-      }
-    })
-    .subscribe();
-}
-
-async function sendPrivateText() {
-  if (!selectedUser) return;
-  const input = $("privateInput");
-  const text = input.value.trim();
-  if (!text) return;
-  input.value = "";
-
-  const { data, error } = await db
-    .from("private_messages")
-    .insert({ sender_id: currentUser.id, receiver_id: selectedUser.id, content: text })
-    .select()
-    .single();
-
-  if (error) return showError(error);
-  if (data && !seenPrivateIds.has(data.id)) {
-    seenPrivateIds.add(data.id);
-    const box = $("privateMessages");
-    box.appendChild(await renderBubble(data, true, currentProfile.username));
-    box.scrollTop = box.scrollHeight;
-  }
-}
-
-$("privateSendBtn").addEventListener("click", sendPrivateText);
-$("privateInput").addEventListener("keydown", e => {
-  if (e.key === "Enter") sendPrivateText();
-});
-
-async function startRecording(kind) {
-  if (isStartingRecord || (recorder && recorder.state === "recording")) return toast("Запись уже идёт");
-  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("Запись голоса не поддерживается");
-
-  isStartingRecord = true;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    recorder = new MediaRecorder(stream);
-    recordChunks = [];
-    recordingKind = kind;
-    recordingStarted = Date.now();
-
-    const button = $(kind === "global" ? "globalVoiceBtn" : "privateVoiceBtn");
-    const hint = $(kind === "global" ? "globalRecordHint" : "privateRecordHint");
-    button.classList.add("recording");
-    button.textContent = "⏹";
-    hint.textContent = "🔴 Запись: 0:00 — нажми ещё раз, чтобы отправить";
-
-    recorder.ondataavailable = e => { if (e.data.size > 0) recordChunks.push(e.data); };
-    recorder.onstop = async () => {
-      clearInterval(recordTimer);
-      recordTimer = null;
-      button.classList.remove("recording");
-      button.textContent = "🎙";
-      hint.textContent = "";
-      stream.getTracks().forEach(t => t.stop());
-
-      if (recordChunks.length) {
-        const blob = new Blob(recordChunks, { type: recorder.mimeType || "audio/webm" });
-        if (blob.size > 0) await uploadVoice(blob, kind);
-      }
-      recorder = null;
-      recordingKind = null;
-    };
-
-    recorder.start();
-    recordTimer = setInterval(() => {
-      hint.textContent = `🔴 Запись: ${formatDuration(Math.floor((Date.now() - recordingStarted) / 1000))} — нажми ещё раз, чтобы отправить`;
-    }, 500);
-  } catch (error) {
-    clearInterval(recordTimer);
-    showError(error);
-  } finally {
-    isStartingRecord = false;
-  }
-}
-
-function stopRecording() {
-  if (recorder && recorder.state === "recording") recorder.stop();
-}
-
-async function uploadVoice(blob, kind) {
-  if (kind === "private" && !selectedUser) return toast("Сначала выбери собеседника");
-  const ext = blob.type.includes("mp4") ? "m4a" : "webm";
-  const path = `${currentUser.id}/${crypto.randomUUID()}.${ext}`;
-
-  toast("Отправляем голосовое...");
-  try {
-    const { error: uploadError } = await db.storage.from("frosty-voice").upload(path, blob, { contentType: blob.type, upsert: false });
-    if (uploadError) throw uploadError;
-
-    const res = kind === "private"
-      ? await db.rpc("send_private_voice", { p_receiver_id: selectedUser.id, p_media_url: path })
-      : await db.rpc("send_global_voice", { p_media_url: path });
-
-    if (res.error) {
-      await db.storage.from("frosty-voice").remove([path]);
-      throw res.error;
-    }
-    toast("Голосовое отправлено!");
-  } catch (error) {
-    showError(error);
-  }
-}
-
-$("globalVoiceBtn").addEventListener("click", () => {
-  if (recorder?.state === "recording") recordingKind === "global" ? stopRecording() : toast("Сначала заверши другую запись");
-  else startRecording("global");
-});
-
-$("privateVoiceBtn").addEventListener("click", () => {
-  if (recorder?.state === "recording") recordingKind === "private" ? stopRecording() : toast("Сначала заверши другую запись");
-  else startRecording("private");
-});
-
-async function createPeerConnection() {
-  callPC = new RTCPeerConnection({
-    iceServers: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun1.l.google.com:19302" }]
+ let result;
+ if(currentMode==="global"){
+  result=await db.from("global_messages").insert({
+   user_id:currentUser.id,content
   });
-  if (localStream) localStream.getTracks().forEach(t => callPC.addTrack(t, localStream));
-  callPC.ontrack = e => {
-    $("remoteAudio").srcObject = e.streams[0];
-    $("remoteAudio").play().catch(() => {});
-  };
-  callPC.onicecandidate = async e => {
-    if (e.candidate && callChannel) {
-      await callChannel.send({ type: "broadcast", event: "ice", payload: { candidate: e.candidate.toJSON() } });
-    }
-  };
-  callPC.onconnectionstatechange = () => {
-    if (!callPC) return;
-    if (callPC.connectionState === "connected") {
-      stopRingtone();
-      $("callState").textContent = "Разговор";
-      $("incomingActions").classList.add("hidden");
-      $("outgoingActions").classList.remove("hidden");
-      callStartedAt = Date.now();
-      clearInterval(callTimerInterval);
-      callTimerInterval = setInterval(() => {
-        if (callStartedAt) $("callTimer").textContent = formatDuration(Math.floor((Date.now() - callStartedAt) / 1000));
-      }, 1000);
-    }
-  };
-}
-
-async function subscribeCallChannel() {
-  if (callChannel) await db.removeChannel(callChannel);
-  callChannel = db.channel("frosty-call-" + callId);
-  callChannel
-    .on("broadcast", { event: "ready" }, async () => {
-      if (callRole !== "caller" || !callPC) return;
-      const offer = await callPC.createOffer();
-      await callPC.setLocalDescription(offer);
-      await callChannel.send({ type: "broadcast", event: "offer", payload: { offer } });
-    })
-    .on("broadcast", { event: "offer" }, async ({ payload }) => {
-      if (callRole !== "receiver" || !callPC) return;
-      await callPC.setRemoteDescription(payload.offer);
-      const answer = await callPC.createAnswer();
-      await callPC.setLocalDescription(answer);
-      await callChannel.send({ type: "broadcast", event: "answer", payload: { answer } });
-    })
-    .on("broadcast", { event: "answer" }, async ({ payload }) => {
-      if (callRole === "caller" && callPC) await callPC.setRemoteDescription(payload.answer);
-    })
-    .on("broadcast", { event: "ice" }, async ({ payload }) => {
-      if (callPC) try { await callPC.addIceCandidate(payload.candidate); } catch (e) {}
-    })
-    .on("broadcast", { event: "hangup" }, () => finishCall(false));
-
-  await new Promise((resolve, reject) => {
-    const t = setTimeout(() => reject(new Error("Таймаут канала звонка")), 10000);
-    callChannel.subscribe(status => {
-      if (status === "SUBSCRIBED") { clearTimeout(t); resolve(); }
-      if (status === "CHANNEL_ERROR") { clearTimeout(t); reject(new Error("Ошибка канала звонка")); }
-    });
+ }else if(privateUser){
+  result=await db.from("private_messages").insert({
+   sender_id:currentUser.id,
+   receiver_id:privateUser.id,
+   content
   });
+ }else return toast("Сначала выбери пользователя");
+
+ if(result.error){
+  $("messageInput").value=content;
+  return toast(result.error.message);
+ }
 }
 
-async function startCall() {
-  if (!selectedUser || callId) return toast(callId ? "Звонок уже активен" : "");
-  try {
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
-    callRole = "caller";
-    callPeer = selectedUser;
-    callId = crypto.randomUUID();
-    $("callName").textContent = selectedUser.username;
-    $("callState").textContent = "Вызов...";
-    $("callAvatar").innerHTML = avatarHTML(selectedUser);
-    $("callOverlay").classList.remove("hidden");
-    $("incomingActions").classList.add("hidden");
-    $("outgoingActions").classList.remove("hidden");
-    $("hangupBtn").textContent = "Отменить вызов";
+function subscribeMessages(){
+ if(messageChannel)db.removeChannel(messageChannel);
 
-    await createPeerConnection();
-    await subscribeCallChannel();
-
-    const targetCh = db.channel("frosty-incoming-" + selectedUser.id);
-    await new Promise(resolve => {
-      targetCh.subscribe(async status => {
-        if (status === "SUBSCRIBED") {
-          await targetCh.send({
-            type: "broadcast",
-            event: "incoming",
-            payload: { callId, callerId: currentUser.id, callerName: currentProfile.username, callerAvatar: currentProfile.avatar_url }
-          });
-          await db.removeChannel(targetCh);
-          resolve();
-        }
-      });
-    });
-  } catch (error) {
-    showError(error);
-    finishCall(false);
-  }
-}
-
-$("callBtn").addEventListener("click", startCall);
-
-async function acceptCall() {
-  if (!callId || !callPeer) return;
-  try {
-    stopRingtone();
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    callRole = "receiver";
-    await createPeerConnection();
-    $("callState").textContent = "Подключаемся...";
-    $("incomingActions").classList.add("hidden");
-    $("outgoingActions").classList.remove("hidden");
-    $("hangupBtn").textContent = "Завершить";
-    await callChannel.send({ type: "broadcast", event: "ready", payload: {} });
-  } catch (error) {
-    showError(error);
-    finishCall(false);
-  }
-}
-
-$("acceptCallBtn").addEventListener("click", acceptCall);
-$("rejectCallBtn").addEventListener("click", () => finishCall(true));
-$("hangupBtn").addEventListener("click", () => finishCall(true));
-
-async function finishCall(notify = true) {
-  stopRingtone();
-  clearInterval(callTimerInterval);
-  callTimerInterval = null;
-  callStartedAt = 0;
-  if (notify && callChannel) try { await callChannel.send({ type: "broadcast", event: "hangup", payload: {} }); } catch (e) {}
-  if (callPC) { callPC.close(); callPC = null; }
-  if (localStream) { localStream.getTracks().forEach(t => t.stop()); localStream = null; }
-  $("remoteAudio").srcObject = null;
-  $("callOverlay").classList.add("hidden");
-  $("callTimer").textContent = "";
-  if (callChannel) { await db.removeChannel(callChannel); callChannel = null; }
-  callId = null; callPeer = null; callRole = null;
-  $("incomingActions").classList.remove("hidden");
-  $("outgoingActions").classList.add("hidden");
-}
-
-async function listenForIncomingCalls() {
-  if (incomingChannel) await db.removeChannel(incomingChannel);
-  incomingChannel = db.channel("frosty-incoming-" + currentUser.id);
-  incomingChannel.on("broadcast", { event: "incoming" }, async ({ payload }) => {
-    if (callId || payload.callerId === currentUser.id) return;
-    callId = payload.callId;
-    callRole = "receiver";
-    const { data } = await db.from("profiles").select("id,username,avatar_url").eq("id", payload.callerId).maybeSingle();
-    callPeer = data || { id: payload.callerId, username: payload.callerName || "Пользователь", avatar_url: payload.callerAvatar || null };
-    $("callName").textContent = callPeer.username;
-    $("callAvatar").innerHTML = avatarHTML(callPeer);
-    $("callState").textContent = "Входящий звонок...";
-    $("incomingActions").classList.remove("hidden");
-    $("outgoingActions").classList.add("hidden");
-    $("callOverlay").classList.remove("hidden");
-    startRingtone();
-    await subscribeCallChannel();
+ const table=currentMode==="global"?"global_messages":"private_messages";
+ messageChannel=db.channel("frosty-"+table)
+  .on("postgres_changes",{
+   event:"INSERT",schema:"public",table
+  },async payload=>{
+   if(currentMode==="global"){
+    const {data:p}=await db.from("profiles")
+     .select("id,username").eq("id",payload.new.user_id).maybeSingle();
+    const names={};
+    if(p)names[p.id]=p.username;
+    renderMessage(payload.new,names);
+    scrollMessages();
+   }else{
+    const m=payload.new;
+    if((m.sender_id===currentUser.id&&m.receiver_id===privateUser?.id)||
+       (m.sender_id===privateUser?.id&&m.receiver_id===currentUser.id)){
+     loadMessages();
+    }
+   }
   }).subscribe();
 }
 
-async function loadAdminUsers() {
-  if (currentUser.id !== ADMIN_UID) return toast("Нет доступа к админ-панели");
-  $("adminUsers").innerHTML = '<div class="empty">Загрузка пользователей...</div>';
-  const { data, error } = await db.from("profiles").select("id,username,avatar_url,created_at").order("created_at", { ascending: false }).limit(200);
-  if (error) { $("adminUsers").textContent = error.message; return; }
-  $("adminUsers").innerHTML = "";
-  for (const user of (data || [])) {
-    const row = document.createElement("div");
-    row.className = "admin-user";
-    row.innerHTML = `<div class="user-details"><b>${escapeHTML(user.username)}</b><div class="muted" style="font-size:11px">${escapeHTML(user.id)}</div></div>`;
-    const actions = document.createElement("div");
-    actions.style.display = "flex";
-    actions.style.gap = "6px";
-    if (user.id !== ADMIN_UID) {
-      const ban = document.createElement("button");
-      ban.className = "danger";
-      ban.textContent = "Бан";
-      ban.addEventListener("click", async () => {
-        const reason = prompt("Причина блокировки:", "Нарушение правил");
-        if (reason === null)
+function scrollMessages(){
+ $("messages").scrollTop=$("messages").scrollHeight;
+}
+
+async function loadAdminUsers(){
+ if(currentUser.id!==ADMIN_UID)return;
+ $("adminPanel").classList.remove("hidden");
+ const {data,error}=await db.from("profiles")
+  .select("id,username,created_at").order("created_at",{ascending:false});
+ if(error)return toast(error.message);
+
+ $("adminUsers").innerHTML="";
+ (data||[]).forEach(u=>{
+  const div=document.createElement("div");
+  div.className="user";
+  const name=document.createElement("b");
+  name.textContent=u.username||"Без имени";
+  const small=document.createElement("small");
+  small.textContent=u.id===ADMIN_UID?"Администратор":"Пользователь";
+  const text=document.createElement("div");
+  text.append(name,small);
+  div.appendChild(text);
+  div.onclick=()=>openPrivate(u);
+  $("adminUsers").appendChild(div);
+ });
+}
+
+async function openPrivate(user){
+ if(user.id===currentUser.id)return toast("Это твой профиль");
+ privateUser=user;
+ currentMode="private";
+ $("chatTitle").textContent="✉ "+user.username;
+ $("chatDescription").textContent="Личная переписка";
+ $("globalTab").className="btn secondary";
+ $("privateTab").className="btn";
+ await loadMessages();
+ subscribeMessages();
+}
+
+async function showApp(){
+ if(initialized)return;
+ initialized=true;
+ $("auth").classList.add("hidden");
+ $("main").classList.remove("hidden");
+ $("logoutBtn").classList.remove("hidden");
+ $("status").textContent="● В сети";
+ try{
+  await loadProfile();
+  if(currentUser.id===ADMIN_UID)await loadAdminUsers();
+  await openGlobal();
+ }catch(e){toast(e.message)}
+}
+
+db.auth.onAuthStateChange((_event,session)=>{
+ currentUser=session?.user||null;
+ if(currentUser)showApp();
+ else{
+  initialized=false;
+  showAuth();
+ }
+});
+
+(async()=>{
+ const {data}=await db.auth.getSession();
+ currentUser=data.session?.user||null;
+ if(currentUser)await showApp();
+})();
+
+// Снежная анимация
+const canvas=$("snow"),ctx=canvas.getContext("2d");
+let flakes=[];
+function resize(){
+ canvas.width=innerWidth;
+ canvas.height=innerHeight;
+ flakes=Array.from({length:100},()=>({
+  x:Math.random()*canvas.width,
+  y:Math.random()*canvas.height,
+  r:Math.random()*2+1,
+  speed:Math.random()*1.3+.3
+ }));
+}
+function snow(){
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle="rgba(210,225,255,.7)";
+ flakes.forEach(f=>{
+  ctx.beginPath();
+  ctx.arc(f.x,f.y,f.r,0,Math.PI*2);
+  ctx.fill();
+  f.y+=f.speed;
+  f.x+=Math.sin(f.y/30)*.3;
+  if(f.y>canvas.height){f.y=-5;f.x=Math.random()*canvas.width}
+ });
+ requestAnimationFrame(snow);
+}
+addEventListener("resize",resize);
+resize();snow();
+</script>
+</body>
+</html>
