@@ -1,0 +1,62 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FrOsTy Messenger</title>
+<style>
+*{box-sizing:border-box}
+body{
+margin:0;background:#080d18;color:white;
+font-family:Arial,sans-serif;
+display:flex;justify-content:center;align-items:center;
+min-height:100vh
+}
+.app{
+width:95%;max-width:430px;
+background:#111b2d;padding:25px;
+border-radius:20px;border:1px solid #263c5e;
+}
+h1{color:#55caff;text-align:center}
+input,button{
+width:100%;padding:14px;margin-top:12px;
+border:0;border-radius:10px;font-size:15px
+}
+input{background:#202e44;color:white}
+button{background:#168bd2;color:white;cursor:pointer}
+#messages{
+height:300px;overflow-y:auto;
+background:#0b1423;padding:12px;border-radius:12px
+}
+.msg{background:#1d3854;padding:10px;margin:8px 0;border-radius:10px;overflow-wrap:anywhere}
+small{color:#55caff}
+</style>
+</head>
+<body>
+<div class="app">
+<h1>❄ FrOsTy Messenger</h1>
+<p style="text-align:center">Твой холодный уголок общения</p>
+<div id="messages"></div>
+<input id="name" placeholder="Твой никнейм" maxlength="20">
+<input id="message" placeholder="Напиши сообщение...">
+<button onclick="send()">Отправить ❄</button>
+</div>
+<script>
+function send(){
+const name=document.getElementById('name').value.trim();
+const message=document.getElementById('message').value.trim();
+if(!name||!message)return alert('Введи ник и сообщение!');
+const box=document.createElement('div');
+box.className='msg';
+const author=document.createElement('small');
+author.textContent=name;
+const content=document.createElement('div');
+content.textContent=message;
+box.append(author,content);
+document.getElementById('messages').append(box);
+document.getElementById('message').value='';
+}
+</script>
+</body>
+</html>
