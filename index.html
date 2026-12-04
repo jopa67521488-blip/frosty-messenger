@@ -286,7 +286,18 @@ $("logoutBtn").addEventListener("click", async () => {
   await db.auth.signOut();
   location.reload();
 });
+$("logoutBtn").addEventListener("click", async () => {
+  if (!confirm("Выйти из аккаунта?")) return;
 
+  const { error } = await db.auth.signOut();
+
+  if (error) {
+    alert("Ошибка выхода: " + error.message);
+    return;
+  }
+
+  location.reload();
+});
 $("soundToggle").addEventListener("click", toggleSound);
 $("soundSideBtn").addEventListener("click", () => {
   soundEnabled = true;
