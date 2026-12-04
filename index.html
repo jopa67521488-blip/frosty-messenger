@@ -19,8 +19,31 @@ button:hover{background:#0874b5}
 button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#30445e}
 .hidden{display:none!important}
-#messages,#privateMessages{height:350px;overflow-y:auto;background:#0b1729;border-radius:13px;padding:12px}
-.msg{background:#1b3552;padding:11px;margin:9px 0;border-radius:12px;overflow-wrap:anywhere}
+#messages,#privateMessages{height:350px;overflow-y:auto;background:#0b1729;border-radius:13px.msg{
+background:#1b3552;
+padding:11px;
+margin:9px 0;
+border-radius:12px;
+overflow-wrap:anywhere;
+max-width:80%;
+width:fit-content;
+}
+
+.private-mine{
+margin-left:auto;
+background:#075b91;
+border-bottom-right-radius:4px;
+}
+
+.private-theirs{
+margin-right:auto;
+background:#26364b;
+border-bottom-left-radius:4px;
+}
+
+.private-mine b{color:#b8eaff}
+.private-theirs b{color:#61caff};padding:12px}
+
 .msg b{color:#61caff}
 .time{font-size:11px;color:#91a9c5;margin-top:5px}
 #status{color:#58d69a;text-align:center;font-size:13px}
