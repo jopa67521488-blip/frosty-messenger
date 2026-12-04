@@ -438,15 +438,14 @@ async function sendPrivateMessage(){
  const content=$("privateInput").value.trim();
  if(!content)return;
  $("privateSend").disabled=true;
- const {error}=await db.from("private_messages").insert({
-  sender_id:currentUser.id,
-  receiver_id:selectedUser.id,
-  content:content,
-  message_type:"text"
+
  });
  $("privateSend").disabled=false;
  if(error){showError(error);return}
- $("privateInput").value="";
+ $("privateInput").value="";const {error}=await db.rpc("send_private_message", {
+  p_receiver_id: selectedUser.id,
+  p_content: content
+});
 }
 
 /* ГОЛОСОВЫЕ СООБЩЕНИЯ: ОБЩИЙ И ЛИЧНЫЙ ЧАТ */
