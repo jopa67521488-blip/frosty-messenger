@@ -3,60 +3,232 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width,initial-scale=1">
 <title>FrOsTy Messenger</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
 *{box-sizing:border-box}
-body{
-margin:0;background:#080d18;color:white;
-font-family:Arial,sans-serif;
-display:flex;justify-content:center;align-items:center;
-min-height:100vh
-}
-.app{
-width:95%;max-width:430px;
-background:#111b2d;padding:25px;
-border-radius:20px;border:1px solid #263c5e;
-}
-h1{color:#55caff;text-align:center}
-input,button{
-width:100%;padding:14px;margin-top:12px;
-border:0;border-radius:10px;font-size:15px
-}
-input{background:#202e44;color:white}
-button{background:#168bd2;color:white;cursor:pointer}
-#messages{
-height:300px;overflow-y:auto;
-background:#0b1423;padding:12px;border-radius:12px
-}
-.msg{background:#1d3854;padding:10px;margin:8px 0;border-radius:10px;overflow-wrap:anywhere}
-small{color:#55caff}
+body{margin:0;background:#09111f;color:white;font-family:Arial,sans-serif}
+.app{max-width:650px;margin:35px auto;padding:18px}
+.panel{background:#142238;border:1px solid #263d5d;border-radius:20px;padding:22px}
+h1{text-align:center;color:#55caff}
+input,button{width:100%;padding:14px;margin:8px 0;border:0;border-radius:10px;font-size:15px}
+input{background:#0b1729;color:white;border:1px solid #29415e}
+button{background:#168bd2;color:white;font-weight:bold;cursor:pointer}
+button:hover{background:#0874b5}
+.secondary{background:#30445e}
+.hidden{display:none!important}
+#messages{height:350px;overflow-y:auto;background:#0b1729;border-radius:13px;padding:12px}
+.msg{background:#1b3552;padding:11px;margin:9px 0;border-radius:12px;overflow-wrap:anywhere}
+.msg b{color:#61caff}
+.time{font-size:11px;color:#91a9c5;margin-top:5px}
+#status{color:#58d69a;text-align:center;font-size:13px}
+#online{color:#58d69a;font-size:13px;margin:12px 0}
+#notice{text-align:center;color:#ffca70;font-size:13px}
 </style>
 </head>
 <body>
 <div class="app">
+<div class="panel">
 <h1>❄ FrOsTy Messenger</h1>
-<p style="text-align:center">Твой холодный уголок общения</p>
-<div id="messages"></div>
-<input id="name" placeholder="Твой никнейм" maxlength="20">
-<input id="message" placeholder="Напиши сообщение...">
-<button onclick="send()">Отправить ❄</button>
+
+<div id="auth">
+<h3 id="authTitle">Создать аккаунт</h3>
+<input id="email" type="email" placeholder="Твоя почта">
+<input id="password" type="password" placeholder="Пароль (минимум 6 символов)">
+<input id="username" maxlength="20" placeholder="Твой никнейм">
+<button id="register">Зарегистрироваться</button>
+<button id="login" class="secondary">Войти в аккаунт</button>
+<p id="notice"></p>
 </div>
+
+<div id="chat" class="hidden">
+<p id="status">🟢 Подключение...</p>
+<div id="online">Участники онлайн: 1</div>
+<div id="messages"></div>
+<input id="message" maxlength="2000" placeholder="Напиши сообщение...">
+<button id="send">Отправить ❄️</button>
+<button id="logout" class="secondary">Выйти из аккаунта</button>
+</div>
+</div>
+</div>
+
 <script>
-function send(){
-const name=document.getElementById('name').value.trim();
-const message=document.getElementById('message').value.trim();
-if(!name||!message)return alert('Введи ник и сообщение!');
-const box=document.createElement('div');
-box.className='msg';
-const author=document.createElement('small');
-author.textContent=name;
-const content=document.createElement('div');
-content.textContent=message;
-box.append(author,content);
-document.getElementById('messages').append(box);
-document.getElementById('message').value='';
+const SUPABASE_URL = https://ptzyntabuxhymkapsulg.supabase.co/rest/v1/;
+const SUPABASE_KEY = sb_publishable_gxCiXTRK7kEU7ZKFTEcBPw_i_Uqj4kq;
+
+const db = window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+const $ = id => document.getElementById(id);
+let currentUser = null;
+let username = "";
+let chatChannel = null;
+let presenceChannel = null;
+
+function notice(text){$("notice").textContent=text;}
+
+function showChat(show){
+$("auth").classList.toggle("hidden",show);
+$("chat").classList.toggle("hidden",!show);
 }
+
+async function register(){
+const email=$("email").value.trim();
+const password=$("password").value;
+const name=$("username").value.trim();
+
+if(!email||password.length<6||!name){
+notice("Заполни все поля. Пароль — минимум 6 символов.");
+return;
+}
+
+const {data,error}=await db.auth.signUp({
+email,password,
+options:{data:{username:name}}
+});
+
+if(error){notice(error.message);return;}
+
+if(data.session){
+username=name;
+currentUser=data.user;
+await startChat();
+}else{
+notice("Аккаунт создан! Подтверди почту по ссылке из письма, затем войди.");
+}
+}
+
+async function login(){
+const email=$("email").value.trim();
+const password=$("password").value;
+
+const {data,error}=await db.auth.signInWithPassword({email,password});
+
+if(error){notice(error.message);return;}
+
+currentUser=data.user;
+username=data.user.user_metadata.username || email.split("@")[0];
+await startChat();
+}
+
+async function logout(){
+if(chatChannel)await db.removeChannel(chatChannel);
+if(presenceChannel)await db.removeChannel(presenceChannel);
+await db.auth.signOut();
+currentUser=null;
+showChat(false);
+notice("Ты вышел из аккаунта.");
+}
+
+function addMessage(msg){
+const box=document.createElement("div");
+box.className="msg";
+
+const author=document.createElement("b");
+author.textContent=msg.username || "Пользователь";
+
+const content=document.createElement("div");
+content.textContent=msg.content;
+
+const time=document.createElement("div");
+time.className="time";
+time.textContent=new Date(msg.created_at).toLocaleString("ru-RU");
+
+box.append(author,content,time);
+$("messages").append(box);
+$("messages").scrollTop=$("messages").scrollHeight;
+}
+
+async function loadMessages(){
+$("messages").replaceChildren();
+
+const {data,error}=await db.from("messages")
+.select("*").order("created_at",{ascending:true})
+.limit(100);
+
+if(error){
+$("status").textContent="Ошибка загрузки сообщений";
+console.error(error);
+return;
+}
+
+data.forEach(addMessage);
+}
+
+async function sendMessage(){
+const content=$("message").value.trim();
+if(!content||!currentUser)return;
+
+$("send").disabled=true;
+
+const {error}=await db.from("messages").insert({
+user_id:currentUser.id,
+username:username,
+content:content
+});
+
+$("send").disabled=false;
+
+if(error){
+alert("Не удалось отправить: "+error.message);
+return;
+}
+
+$("message").value="";
+}
+
+async function startChat(){
+showChat(true);
+$("status").textContent="🟢 Ты вошёл в FrOsTy";
+await loadMessages();
+
+chatChannel=db.channel("public-messages")
+.on("postgres_changes",{
+event:"INSERT",
+schema:"public",
+table:"messages"
+},payload=>{
+addMessage(payload.new);
+})
+.subscribe();
+
+presenceChannel=db.channel("online-users",{
+config:{presence:{key:currentUser.id}}
+});
+
+presenceChannel
+.on("presence", {event:"sync"},()=>{
+const state=presenceChannel.presenceState();
+const count=Object.keys(state).length;
+$("online").textContent="🟢 Участники онлайн: "+count;
+})
+.subscribe(async status=>{
+if(status==="SUBSCRIBED"){
+await presenceChannel.track({
+username:username,
+online_at:new Date().toISOString()
+});
+}
+});
+}
+
+$("register").onclick=register;
+$("login").onclick=login;
+$("send").onclick=sendMessage;
+$("logout").onclick=logout;
+
+$("message").addEventListener("keydown",e=>{
+if(e.key==="Enter")sendMessage();
+});
+
+db.auth.getSession().then(async({data})=>{
+if(data.session){
+currentUser=data.session.user;
+username=currentUser.user_metadata.username ||
+currentUser.email.split("@")[0];
+await startChat();
+}
+});
 </script>
 </body>
 </html>
