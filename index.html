@@ -19,46 +19,37 @@ button:hover{background:#0874b5}
 button:disabled{opacity:.5;cursor:not-allowed}
 .secondary{background:#30445e}
 .hidden{display:none!important}
-#privateMessages .private-mine{
-    margin-left:auto !important;
-    margin-right:0 !important;
-    background:#075b91 !important;
-    width:fit-content !important;
-    max-width:80% !important;
+#messages,#privateMessages{
+height:350px;
+overflow-y:auto;
+background:#0b1729;
+border-radius:13px;
+padding:12px
 }
-
-#privateMessages .private-theirs{
-    margin-right:auto !important;
-    margin-left:0 !important;
-    background:#26364b !important;
-    width:fit-content !important;
-    max-width:80% !important;
-}{height:350px;overflow-y:auto;background:#0b1729;border-radius:13px.msg{
+.msg{
 background:#1b3552;
 padding:11px;
 margin:9px 0;
 border-radius:12px;
 overflow-wrap:anywhere;
 max-width:80%;
-width:fit-content;
+width:fit-content
 }
-
+.msg b{color:#61caff}
 .private-mine{
-margin-left:auto;
-background:#075b91;
+margin-left:auto!important;
+margin-right:0!important;
+background:#075b91!important;
 border-bottom-right-radius:4px;
 }
-
 .private-theirs{
-margin-right:auto;
-background:#26364b;
+margin-right:auto!important;
+margin-left:0!important;
+background:#26364b!important;
 border-bottom-left-radius:4px;
 }
-
 .private-mine b{color:#b8eaff}
-.private-theirs b{color:#61caff};padding:12px}
-
-.msg b{color:#61caff}
+.private-theirs b{color:#61caff}
 .time{font-size:11px;color:#91a9c5;margin-top:5px}
 #status{color:#58d69a;text-align:center;font-size:13px}
 #online{color:#58d69a;font-size:13px;margin:12px 0}
@@ -425,26 +416,6 @@ time.textContent=new Date(msg.created_at).toLocaleTimeString("ru-RU",{
 hour:"2-digit",
 minute:"2-digit"
 });
-
-box.append(author,content,time);
-$("privateMessages").append(box);
-$("privateMessages").scrollTop=$("privateMessages").scrollHeight;
-}
-if(document.querySelector('[data-private-id="'+msg.id+'"]'))return;
-
-const box=document.createElement("div");
-box.className="msg";
-box.dataset.privateId=msg.id;
-
-const author=document.createElement("b");
-author.textContent=msg.sender_id===currentUser.id?"Ты":(selectedUser?.username||"Собеседник");
-
-const content=document.createElement("div");
-content.textContent=msg.content;
-
-const time=document.createElement("div");
-time.className="time";
-time.textContent=new Date(msg.created_at).toLocaleString("ru-RU");
 
 box.append(author,content,time);
 $("privateMessages").append(box);
