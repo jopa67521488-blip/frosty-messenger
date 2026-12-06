@@ -68,6 +68,8 @@ header{border-radius:18px;padding:13px 18px}
 body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;height:100dvh;display:flex;flex-direction:column}header{margin-bottom:10px;border-radius:12px;background:#17212b;border:0;box-shadow:none;padding:10px 16px}.logo{color:#61aeea}.layout{flex:1;min-height:0;grid-template-columns: minmax(260px,330px) minmax(0,1fr);gap:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid #263746}.sidebar{height:100%;overflow:auto;border:0;border-right:1px solid var(--line);border-radius:0;background:#17212b}.chat{height:100%;min-height:0;border:0;border-radius:0;background:#0e1621}.chathead{padding:10px 16px;border-bottom:1px solid var(--line)}.messages{background-color:#0e1621;background-image:radial-gradient(#9bb6c20b 1px,transparent 1px);background-size:18px 18px;padding:18px clamp(12px,4vw,60px)}.msg{background:#182533;border:0;border-radius:14px 14px 14px 4px;box-shadow:none;padding:9px 12px}.msg.mine{background:#2b5278;border-radius:14px 14px 4px 14px}.msg b{color:#91caff}.msg small{color:#b4c9d8}.user{background:transparent;border:0;border-radius:10px;padding:11px}.user:hover,.user.active{background:#202d3a;border:0}.avatar{background:#3390ec;color:white}.send{border-top:1px solid var(--line);padding:10px 12px}.send input{background:#17212b;border:0;border-radius:22px;padding:13px 17px}.send .btn{border-radius:22px;min-width:42px;height:42px}.btn{background:#3390ec;color:white}.btn.secondary{background:#263746;color:#dceaf5}.btn.red{background:#df5b68;color:white}.panel{background:#17212b;border-color:#263746}.chat-image,.chat-video{display:block;max-width:min(360px,65vw);max-height:360px;border-radius:12px;margin:4px 0;object-fit:contain}.video-note{width:190px;height:190px;border-radius:50%;object-fit:cover}.call-card{background:#17212b;border-color:#344b5c}.note-preview-card{background:#17212b;border-color:#344b5c}
 @media(max-width:750px){.app{height:100dvh;padding:0}.app>header{border-radius:0;margin:0}.layout{grid-template-columns:1fr;border-radius:0;border:0}.sidebar{height:auto;max-height:210px;border-right:0;border-bottom:1px solid var(--line)}.chat{height:calc(100dvh - 270px);min-height:300px}.messages{padding:12px 8px}.msg{max-width:92%}.chat-image,.chat-video{max-width:75vw}.send{gap:5px;padding:8px}.send .btn{padding:8px}}
 
+.call-card label{display:block;color:var(--text);font-size:14px}.call-card input[type=checkbox]{accent-color:var(--aqua)}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
 </style>
 </head>
 <body>
@@ -76,7 +78,7 @@ body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;h
 <header>
   <div class="logo">❄ <span>FrOsTy</span> Messenger</div>
   <div class="muted" id="status">Не в сети</div>
-  <button class="btn secondary hidden" id="logoutBtn">Выйти</button>
+  <div style="display:flex;gap:8px;align-items:center"><button class="btn secondary" id="settingsBtn" type="button">⚙ Настройки</button><button class="btn secondary hidden" id="logoutBtn">Выйти</button></div>
 </header>
 
 <section class="auth panel" id="authPanel">
@@ -151,6 +153,19 @@ body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;h
  </div>
 </div>
 
+<div id="settingsModal" class="call-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settingsTitle">
+ <div class="call-card" style="max-width:460px">
+  <div class="call-head"><b id="settingsTitle">Настройки FrOsTy</b><button class="btn secondary" id="closeSettingsBtn">✕</button></div>
+  <label for="themeSelect">Тема оформления</label>
+  <select id="themeSelect" style="width:100%;padding:12px;border-radius:10px;background:var(--panel2);color:var(--text);border:1px solid var(--line);margin:8px 0 16px">
+   <option value="dark">Тёмная (Telegram)</option><option value="light">Светлая</option><option value="blue">Синяя</option><option value="mint">Мятная</option>
+  </select>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0"><span>Уведомления о сообщениях</span><button class="btn" id="notifyBtn">Включить</button></div>
+  <p class="muted" id="notifyStatus">Уведомления браузера работают, когда сайт открыт или поддерживается браузером.</p>
+  <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0"><span>Звук входящего вызова</span><input id="ringEnabled" type="checkbox" checked style="width:auto"></div>
+  <p class="muted">Чтобы услышать звонок, один раз разреши звук/уведомления в браузере. Входящий рингтон отключается при ответе или отклонении.</p>
+ </div>
+</div>
 <div id="toast"></div>
 
 <script>
@@ -168,6 +183,9 @@ let me = null, profile = null, peer = null, mode = "private";
 let users = [], bans = new Set(), messageChannel = null;
 let recorder = null, activeStream = null, recordingKind = null, recordedParts = [];
 let loadingMessages = false, authStarting = false, messagePollTimer = null, voiceStartedAt = 0, voiceTicker = null;
+let lastKnownMessageId = null;
+const SETTINGS_KEY = "frosty-settings-v1";
+let appSettings = {theme:"dark",notifications:false,ring:true};
 
 function toast(message) {
   $("toast").textContent = String(message);
@@ -175,6 +193,19 @@ function toast(message) {
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => $("toast").style.display = "none", 4000);
 }
+function applyTheme(theme) {
+  const themes = {
+    dark: {bg:"#0e1621",panel:"#17212b",panel2:"#202d3a",line:"#263746",text:"#e8f1f7",muted:"#8fa7b8",aqua:"#6ab3f3",aqua2:"#3390ec"},
+    light:{bg:"#e9eef4",panel:"#ffffff",panel2:"#f1f5f9",line:"#d4dee8",text:"#17212b",muted:"#637789",aqua:"#3390ec",aqua2:"#2784dc"},
+    blue:{bg:"#091b32",panel:"#102b4b",panel2:"#183b60",line:"#285477",text:"#eef7ff",muted:"#a5c4df",aqua:"#65c5ff",aqua2:"#268bd2"},
+    mint:{bg:"#102521",panel:"#193831",panel2:"#234b42",line:"#37685c",text:"#effff9",muted:"#a4c9bd",aqua:"#7ed9bd",aqua2:"#43b995"}
+  };
+  const t=themes[theme]||themes.dark; Object.entries(t).forEach(([k,v])=>document.documentElement.style.setProperty("--"+k,v));
+  document.body.dataset.theme=theme;
+}
+function loadSettings(){try{const saved=JSON.parse(localStorage.getItem(SETTINGS_KEY)||"{}");appSettings={...appSettings,...saved};}catch{} applyTheme(appSettings.theme);}
+function saveSettings(){localStorage.setItem(SETTINGS_KEY,JSON.stringify(appSettings));}
+function notifyMessage(title,body){if(!appSettings.notifications||!("Notification" in window)||Notification.permission!=="granted"||document.visibilityState==="visible")return;try{new Notification(title,{body,tag:"frosty-message"});}catch(e){console.warn(e);}}
 function showAuth() {
   $("authPanel").classList.remove("hidden");
   $("main").classList.add("hidden");
@@ -298,7 +329,7 @@ function drawUsers() {
   });
 }
 async function openPrivate(user) {
-  mode = "private"; peer = user;
+  mode = "private"; peer = user; lastKnownMessageId = null;
   $("audioCallBtn").classList.remove("hidden"); $("videoCallBtn").classList.remove("hidden");
   $("chatTitle").textContent = "✉ " + (user.username || "Пользователь");
   $("chatSub").textContent = "Личная переписка";
@@ -333,8 +364,11 @@ async function loadMessages() {
       .order("created_at", { ascending: true }).limit(150);
     const { data, error } = await query;
     if (error) throw error;
+    const rows=data||[];
+    if(lastKnownMessageId!==null){const fresh=rows.filter(m=>BigInt(m.id)>BigInt(lastKnownMessageId)&&m.sender_id!==me.id);if(fresh.length){const latest=fresh[fresh.length-1];notifyMessage(users.find(u=>u.id===latest.sender_id)?.username||"Новое сообщение",latest.content||"Вам отправили медиафайл");}}
+    if(rows.length) lastKnownMessageId=rows[rows.length-1].id;
     $("messages").replaceChildren();
-    for (const msg of (data || [])) drawMessage(msg);
+    for (const msg of rows) drawMessage(msg);
     scrollDown();
   } catch (e) { toast("Не удалось загрузить сообщения: " + safeError(e)); }
   finally { loadingMessages = false; }
@@ -564,6 +598,12 @@ $("videoBtn").addEventListener("click", () => toggleRecording("video_note"));
 $("refreshBtn").addEventListener("click", loadMessages);
 $("searchUsers").addEventListener("input", drawUsers);
 $("adminSearch").addEventListener("input", loadAdminUsers);
+$("settingsBtn").addEventListener("click",()=>{$("themeSelect").value=appSettings.theme;$("ringEnabled").checked=appSettings.ring;$("notifyStatus").textContent=!("Notification" in window)?"Уведомления не поддерживаются браузером.":(Notification.permission==="granted"?"Уведомления разрешены браузером.":"Разрешение браузера: "+Notification.permission);$("settingsModal").classList.remove("hidden");});
+$("closeSettingsBtn").addEventListener("click",()=>$("settingsModal").classList.add("hidden"));
+$("themeSelect").addEventListener("change",e=>{appSettings.theme=e.target.value;applyTheme(appSettings.theme);saveSettings();});
+$("ringEnabled").addEventListener("change",e=>{appSettings.ring=e.target.checked;saveSettings();if(!appSettings.ring)stopRingtone();});
+$("notifyBtn").addEventListener("click",async()=>{if(!("Notification" in window))return toast("Этот браузер не поддерживает уведомления");const permission=await Notification.requestPermission();appSettings.notifications=permission==="granted";saveSettings();$("notifyStatus").textContent=permission==="granted"?"Уведомления включены.":"Браузер не разрешил уведомления.";toast($("notifyStatus").textContent);});
+loadSettings();
 
 db.auth.onAuthStateChange((_event, session) => {
   const nextUser = session?.user || null;
@@ -601,7 +641,7 @@ addEventListener("resize", resizeSnow); resizeSnow(); snow();
 const FROSTY_ICE_SERVERS = [{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
 let callPc=null, callLocalStream=null, currentCall=null, incomingCall=null, callCandidates=[];
 let signalInbox=null, signalOutbox=new Map(), callMicMuted=false, callCameraMuted=false, noteStopTimer=null, earlyCallCandidates=new Map();
-let ringContext=null, ringTimer=null, ringOscillators=[];
+let ringContext=null, ringTimer=null, ringOscillators=[], callTimeout=null;
 function startRingtone(){
  stopRingtone();
  try{
@@ -668,7 +708,7 @@ async function startCall(kind){
  if(callPc||incomingCall)return toast("Сначала заверши текущий звонок.");
  if(!navigator.mediaDevices?.getUserMedia)return toast("Звонки работают на HTTPS и требуют разрешения камеры/микрофона.");
  currentCall={id:crypto.randomUUID(),peerId:peer.id,kind,initiator:true};
- try{await makeCallPeer(kind);const offer=await callPc.createOffer();await callPc.setLocalDescription(offer);await sendCallSignal(peer.id,{type:"offer",callId:currentCall.id,kind,offer});$("callTitle").textContent=kind==="video"?"Видеозвонок":"Аудиозвонок";$("callStatus").textContent="Вызываем собеседника…";$("callModal").classList.remove("hidden");}
+ try{await makeCallPeer(kind);const offer=await callPc.createOffer();await callPc.setLocalDescription(offer);await sendCallSignal(peer.id,{type:"offer",callId:currentCall.id,kind,offer});$("callTitle").textContent=kind==="video"?"Видеозвонок":"Аудиозвонок";$("callStatus").textContent="Вызываем собеседника…";$("callModal").classList.remove("hidden");if(appSettings.ring)startRingtone();if(callTimeout)clearTimeout(callTimeout);callTimeout=setTimeout(()=>{if(currentCall?.initiator&&callPc?.connectionState!=="connected"){toast("Нет ответа на звонок.");endCall(true);}},45000);}
  catch(e){toast("Не удалось начать звонок: "+e.message);await endCall(false);}
 }
 async function handleCallSignal(p){
@@ -677,14 +717,14 @@ async function handleCallSignal(p){
   if(p.type==="offer"){
    if(callPc||incomingCall){await sendCallSignal(p.from,{type:"reject",callId:p.callId});return;}
    incomingCall={from:p.from,callId:p.callId,kind:p.kind||"audio",offer:p.offer,candidates:earlyCallCandidates.get(p.callId)||[]};earlyCallCandidates.delete(p.callId);
-   startRingtone();
+   if(appSettings.ring)startRingtone();
    const caller=users.find(u=>u.id===p.from);$("incomingText").textContent=(caller?.username||"Пользователь")+(p.kind==="video"?" звонит по видеосвязи":" звонит");$("incomingModal").classList.remove("hidden");return;
   }
   if(!currentCall||p.callId!==currentCall.id||p.from!==currentCall.peerId)return;
-  if(p.type==="answer"&&callPc){await callPc.setRemoteDescription(new RTCSessionDescription(p.answer));await flushCallCandidates();}
+  if(p.type==="answer"&&callPc){stopRingtone();if(callTimeout){clearTimeout(callTimeout);callTimeout=null;}await callPc.setRemoteDescription(new RTCSessionDescription(p.answer));await flushCallCandidates();}
   else if(p.type==="ice"&&p.candidate){if(callPc?.remoteDescription)await callPc.addIceCandidate(new RTCIceCandidate(p.candidate));else callCandidates.push(p.candidate);}
-  else if(p.type==="reject"){toast("Собеседник отклонил звонок.");await endCall(false);}
-  else if(p.type==="hangup"){toast("Собеседник завершил звонок.");await endCall(false);}
+  else if(p.type==="reject"){stopRingtone();toast("Собеседник отклонил звонок.");await endCall(false);}
+  else if(p.type==="hangup"){stopRingtone();toast("Собеседник завершил звонок.");await endCall(false);}
  }catch(e){toast("Ошибка звонка: "+e.message);}
 }
 async function flushCallCandidates(){for(const c of callCandidates){try{await callPc.addIceCandidate(new RTCIceCandidate(c));}catch(e){console.warn(e);}}callCandidates=[];}
@@ -696,7 +736,7 @@ async function answerCall(){
  catch(e){toast("Не удалось принять звонок: "+e.message);await endCall(false);}
 }
 async function rejectCall(){if(!incomingCall)return;stopRingtone();const c=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");try{await sendCallSignal(c.from,{type:"reject",callId:c.callId});}catch(e){console.warn(e);}}
-async function endCall(notify=true){stopRingtone();const c=currentCall;currentCall=null;if(notify&&c){try{await sendCallSignal(c.peerId,{type:"hangup",callId:c.id});}catch(e){console.warn(e);}}
+async function endCall(notify=true){stopRingtone();if(callTimeout){clearTimeout(callTimeout);callTimeout=null;}const c=currentCall;currentCall=null;if(notify&&c){try{await sendCallSignal(c.peerId,{type:"hangup",callId:c.id});}catch(e){console.warn(e);}}
  if(callPc){callPc.ontrack=callPc.onicecandidate=callPc.onconnectionstatechange=null;callPc.close();callPc=null;}
  if(callLocalStream){callLocalStream.getTracks().forEach(t=>t.stop());callLocalStream=null;}
  $("localVideo").srcObject=null;$("remoteVideo").srcObject=null;$("remoteAudio").srcObject=null;$("callModal").classList.add("hidden");$("incomingModal").classList.add("hidden");incomingCall=null;callCandidates=[];callMicMuted=callCameraMuted=false;$("muteBtn").textContent="🎙 Выкл. микрофон";$("cameraBtn").textContent="📷 Выкл. камеру";
