@@ -183,7 +183,7 @@ let me = null, profile = null, peer = null, mode = "private";
 let users = [], bans = new Set(), messageChannel = null;
 let recorder = null, activeStream = null, recordingKind = null, recordedParts = [];
 let loadingMessages = false, authStarting = false, messagePollTimer = null, voiceStartedAt = 0, voiceTicker = null;
-let lastKnownMessageId = null;
+let lastKnownMessageAt = null;
 const SETTINGS_KEY = "frosty-settings-v1";
 let appSettings = {theme:"dark",notifications:false,ring:true};
 
@@ -329,7 +329,7 @@ function drawUsers() {
   });
 }
 async function openPrivate(user) {
-  mode = "private"; peer = user; lastKnownMessageId = null;
+  mode = "private"; peer = user; lastKnownMessageAt = null;
   $("audioCallBtn").classList.remove("hidden"); $("videoCallBtn").classList.remove("hidden");
   $("chatTitle").textContent = "✉ " + (user.username || "Пользователь");
   $("chatSub").textContent = "Личная переписка";
@@ -365,8 +365,17 @@ async function loadMessages() {
     const { data, error } = await query;
     if (error) throw error;
     const rows=data||[];
-    if(lastKnownMessageId!==null){const fresh=rows.filter(m=>BigInt(m.id)>BigInt(lastKnownMessageId)&&m.sender_id!==me.id);if(fresh.length){const latest=fresh[fresh.length-1];notifyMessage(users.find(u=>u.id===latest.sender_id)?.username||"Новое сообщение",latest.content||"Вам отправили медиафайл");}}
-    if(rows.length) lastKnownMessageId=rows[rows.length-1].id;
+    // В существующих проектах id может быть bigint ИЛИ uuid. Для уведомлений
+    // сравниваем created_at, поэтому тип первичного ключа не имеет значения.
+    if (lastKnownMessageAt !== null) {
+      const lastTime = Date.parse(lastKnownMessageAt);
+      const fresh = rows.filter(m => m.sender_id !== me.id && m.created_at && Date.parse(m.created_at) > lastTime);
+      if (fresh.length) {
+        const latest = fresh[fresh.length - 1];
+        notifyMessage(users.find(u => u.id === latest.sender_id)?.username || "Новое сообщение", latest.content || "Вам отправили медиафайл");
+      }
+    }
+    if (rows.length) lastKnownMessageAt = rows[rows.length - 1].created_at || lastKnownMessageAt;
     $("messages").replaceChildren();
     for (const msg of rows) drawMessage(msg);
     scrollDown();
@@ -402,11 +411,16 @@ async function sendText() {
   if (mode === "private" && !peer) return toast("Сначала выбери собеседника");
   $("sendBtn").disabled = true;
   if (!peer) return toast("Сначала выбери собеседника");
-  const result = await db.from("private_messages").insert({ sender_id: me.id, receiver_id: peer.id, content, message_type: "text" });
-  $("sendBtn").disabled = false;
-  if (result.error) return toast("Сообщение не отправлено: " + safeError(result.error));
-  $("messageInput").value = "";
-  await loadMessages();
+  try {
+    const result = await db.from("private_messages").insert({ sender_id: me.id, receiver_id: peer.id, content, message_type: "text" });
+    if (result.error) return toast("Сообщение не отправлено: " + safeError(result.error));
+    $("messageInput").value = "";
+    await loadMessages();
+  } catch (e) {
+    toast("Ошибка отправки: " + safeError(e));
+  } finally {
+    $("sendBtn").disabled = false;
+  }
 }
 
 // Голосовые и видеокружки: одна активная запись за раз, отдельный поток и MIME-тип.
