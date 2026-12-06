@@ -117,7 +117,6 @@ header{border-radius:18px;padding:13px 18px}
 </main>
 </div>
 
-<div id="notePreviewModal" class="note-preview hidden"><div class="note-preview-card"><b>Запись видеокружка</b><p class="muted">Нажми «Отправить», когда закончишь.</p><video id="notePreviewVideo" autoplay muted playsinline></video><p class="muted">Кнопка 📹 внизу завершит запись и отправит кружок.</p><button class="btn secondary" onclick="cancelVideoNote()">Отменить запись</button></div></div>
 <div id="callModal" class="call-backdrop hidden">
  <div class="call-card">
   <div class="call-head"><b id="callTitle">Видеосвязь</b><button class="btn red" onclick="endCall(true)">Завершить</button></div>
@@ -160,7 +159,7 @@ const $ = id => document.getElementById(id);
 let me = null, profile = null, peer = null, mode = "global";
 let users = [], bans = new Set(), messageChannel = null;
 let recorder = null, activeStream = null, recordingKind = null, recordedParts = [];
-let loadingMessages = false, authStarting = false;
+let loadingMessages = false, authStarting = false, messagePollTimer = null;
 
 function toast(message) {
   $("toast").textContent = String(message);
@@ -303,6 +302,7 @@ async function openPrivate(user) {
   await loadMessages();
 }
 async function subscribeMessages() {
+  if (messagePollTimer) { clearInterval(messagePollTimer); messagePollTimer = null; }
   if (messageChannel) { await db.removeChannel(messageChannel); messageChannel = null; }
   const table = mode === "global" ? "global_messages" : "private_messages";
   const channelName = mode === "global" ? "frosty-global-messages" : "frosty-private-" + [me.id, peer.id].sort().join("-");
@@ -311,8 +311,10 @@ async function subscribeMessages() {
     async payload => {
       if (payload.eventType === "INSERT" || payload.eventType === "DELETE") await loadMessages();
     }).subscribe(status => {
-      if (status === "CHANNEL_ERROR") toast("Realtime не подключился. Проверь публикацию таблиц в Supabase.");
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") toast("Realtime не подключился. Включено периодическое обновление.");
     });
+  // Резервное обновление, если Realtime временно не доставил событие.
+  messagePollTimer = setInterval(() => { if (document.visibilityState === "visible") loadMessages(); }, 5000);
 }
 async function loadMessages() {
   if (!me || loadingMessages) return;
@@ -393,11 +395,15 @@ async function toggleRecording(kind) {
     recordedParts = []; recordingKind = kind;
     recorder.ondataavailable = event => { if (event.data && event.data.size > 0) recordedParts.push(event.data); };
     recorder.onerror = event => { toast("Ошибка записи: " + (event.error?.message || "неизвестно")); };
-    recorder.onstop = async () => {
-      const actualMime = recorder.mimeType || (kind === "voice" ? "audio/webm" : "video/webm");
+    const thisRecorder = recorder;
+    thisRecorder.onstop = async () => {
+      const actualMime = thisRecorder.mimeType || (kind === "voice" ? "audio/webm" : "video/webm");
       const blob = new Blob(recordedParts, { type: actualMime });
       if (activeStream) activeStream.getTracks().forEach(track => track.stop());
-      activeStream = null; $("notePreviewVideo").srcObject = null; $("notePreviewModal").classList.add("hidden");
+      activeStream = null;
+      const preview = $("notePreviewVideo");
+      if (preview) { preview.pause(); preview.srcObject = null; }
+      $("notePreviewModal").classList.add("hidden");
       recorder = null; recordingKind = null; recordedParts = [];
       updateRecordButtons();
       if (blob.size === 0) return toast("Запись пустая, попробуй ещё раз");
@@ -430,13 +436,14 @@ async function stopRecording(send) {
   if (recorder.state === "recording") recorder.stop();
 }
 async function uploadMedia(blob, kind) {
+  if (!me) return toast("Сначала войди в аккаунт");
   if (mode === "private" && !peer) return toast("Собеседник не выбран");
   const ext = blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm";
   const path = me.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
   toast("Загружаю медиафайл...");
   const { error: uploadError } = await db.storage.from(MEDIA_BUCKET).upload(path, blob, {
     contentType: blob.type || (kind === "voice" ? "audio/webm" : "video/webm"),
-    upsert: false
+    cacheControl: "3600", upsert: false
   });
   if (uploadError) return toast("Ошибка загрузки файла: " + safeError(uploadError));
   const { data } = db.storage.from(MEDIA_BUCKET).getPublicUrl(path);
@@ -546,6 +553,20 @@ addEventListener("resize", resizeSnow); resizeSnow(); snow();
 const FROSTY_ICE_SERVERS = [{urls:"stun:stun.l.google.com:19302"}];
 let callPc=null, callLocalStream=null, currentCall=null, incomingCall=null, callCandidates=[];
 let signalInbox=null, signalOutbox=new Map(), callMicMuted=false, callCameraMuted=false, noteStopTimer=null, earlyCallCandidates=new Map();
+let ringContext=null, ringTimer=null, ringOscillators=[];
+function startRingtone(){
+ stopRingtone();
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  ringContext=new AC();if(ringContext.state==="suspended")ringContext.resume();
+  const playTone=()=>{
+   if(!ringContext)return;
+   [660,880].forEach((freq,i)=>{const osc=ringContext.createOscillator(),gain=ringContext.createGain();osc.type="sine";osc.frequency.value=freq;gain.gain.setValueAtTime(0.0001,ringContext.currentTime);gain.gain.exponentialRampToValueAtTime(0.10,ringContext.currentTime+0.03);gain.gain.setValueAtTime(0.10,ringContext.currentTime+0.18);gain.gain.exponentialRampToValueAtTime(0.0001,ringContext.currentTime+0.24);osc.connect(gain);gain.connect(ringContext.destination);osc.start();osc.stop(ringContext.currentTime+0.26);});
+  };
+  playTone();ringTimer=setInterval(playTone,900);
+ }catch(e){console.warn("Рингтон недоступен:",e);}
+}
+function stopRingtone(){if(ringTimer){clearInterval(ringTimer);ringTimer=null;}if(ringContext){const c=ringContext;ringContext=null;c.close().catch(()=>{});}}
 const callTopic=id=>"frosty-call-inbox-"+id;
 async function getOutbox(id){
  if(signalOutbox.has(id))return signalOutbox.get(id);
@@ -599,6 +620,7 @@ async function handleCallSignal(p){
   if(p.type==="offer"){
    if(callPc||incomingCall){await sendCallSignal(p.from,{type:"reject",callId:p.callId});return;}
    incomingCall={from:p.from,callId:p.callId,kind:p.kind||"audio",offer:p.offer,candidates:earlyCallCandidates.get(p.callId)||[]};earlyCallCandidates.delete(p.callId);
+   startRingtone();
    const caller=users.find(u=>u.id===p.from);$("incomingText").textContent=(caller?.username||"Пользователь")+(p.kind==="video"?" звонит по видеосвязи":" звонит");$("incomingModal").classList.remove("hidden");return;
   }
   if(!currentCall||p.callId!==currentCall.id||p.from!==currentCall.peerId)return;
@@ -610,14 +632,14 @@ async function handleCallSignal(p){
 }
 async function flushCallCandidates(){for(const c of callCandidates){try{await callPc.addIceCandidate(new RTCIceCandidate(c));}catch(e){console.warn(e);}}callCandidates=[];}
 async function answerCall(){
- if(!incomingCall)return;const call=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");
+ if(!incomingCall)return;stopRingtone();const call=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");
  const caller=users.find(u=>u.id===call.from);peer=caller||{id:call.from,username:"Собеседник"};
  currentCall={id:call.callId,peerId:call.from,kind:call.kind,initiator:false};
  try{await makeCallPeer(call.kind);await callPc.setRemoteDescription(new RTCSessionDescription(call.offer));callCandidates.push(...(call.candidates||[]));await flushCallCandidates();const answer=await callPc.createAnswer();await callPc.setLocalDescription(answer);await sendCallSignal(call.from,{type:"answer",callId:call.callId,answer});$("callTitle").textContent=call.kind==="video"?"Видеозвонок":"Аудиозвонок";$("callStatus").textContent="Подключаемся…";$("callModal").classList.remove("hidden");}
  catch(e){toast("Не удалось принять звонок: "+e.message);await endCall(false);}
 }
-async function rejectCall(){if(!incomingCall)return;const c=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");try{await sendCallSignal(c.from,{type:"reject",callId:c.callId});}catch(e){console.warn(e);}}
-async function endCall(notify=true){const c=currentCall;currentCall=null;if(notify&&c){try{await sendCallSignal(c.peerId,{type:"hangup",callId:c.id});}catch(e){console.warn(e);}}
+async function rejectCall(){if(!incomingCall)return;stopRingtone();const c=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");try{await sendCallSignal(c.from,{type:"reject",callId:c.callId});}catch(e){console.warn(e);}}
+async function endCall(notify=true){stopRingtone();const c=currentCall;currentCall=null;if(notify&&c){try{await sendCallSignal(c.peerId,{type:"hangup",callId:c.id});}catch(e){console.warn(e);}}
  if(callPc){callPc.ontrack=callPc.onicecandidate=callPc.onconnectionstatechange=null;callPc.close();callPc=null;}
  if(callLocalStream){callLocalStream.getTracks().forEach(t=>t.stop());callLocalStream=null;}
  $("localVideo").srcObject=null;$("remoteVideo").srcObject=null;$("remoteAudio").srcObject=null;$("callModal").classList.add("hidden");$("incomingModal").classList.add("hidden");incomingCall=null;callCandidates=[];callMicMuted=callCameraMuted=false;$("muteBtn").textContent="🎙 Выкл. микрофон";$("cameraBtn").textContent="📷 Выкл. камеру";
@@ -627,7 +649,13 @@ function toggleCamera(){if(!callLocalStream)return;callCameraMuted=!callCameraMu
 
 // Cancel/stop controls for the live circular-video preview.
 function stopVideoNote(){if(recorder&&recorder.state==="recording")recorder.stop();}
-function cancelVideoNote(){if(recorder&&recorder.state==="recording"){recorder.onstop=null;recorder.stop();}if(videoStream){videoStream.getTracks().forEach(t=>t.stop());videoStream=null;}recording=false;voiceParts=[];$("notePreviewVideo").srcObject=null;$("notePreviewModal").classList.add("hidden");$("videoBtn").textContent="📹";$("videoBtn").classList.remove("recording");}
+function cancelVideoNote(){
+ if(recorder){recorder.onstop=null;try{if(recorder.state!=="inactive")recorder.stop();}catch(e){console.warn(e);}}
+ if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null;}
+ recorder=null;recordingKind=null;recordedParts=[];
+ const preview=$("notePreviewVideo");if(preview){preview.pause();preview.srcObject=null;}
+ $("notePreviewModal").classList.add("hidden");updateRecordButtons();
+}
 </script>
 
 </body>
