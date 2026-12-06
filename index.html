@@ -63,6 +63,7 @@ header{border-radius:18px;padding:13px 18px}
 
 
 /* Telegram-inspired FrOsTy layout */
+.user{min-height:64px}.user>div:nth-child(2){min-width:0}.user b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sidebar h3{margin:8px 0}.sidebar input{border-radius:22px;padding:12px 15px}.chathead{min-height:64px}.chathead h3{font-size:16px}.recording{background:#a83248!important;color:#fff!important}.call-controls .btn:disabled{opacity:.35}.send button{font-size:17px}.messages:empty:after{content:"Выбери контакт слева, чтобы начать переписку";margin:auto;color:#8296a7;text-align:center;padding:20px}
 :root{--bg:#0e1621;--panel:#17212b;--panel2:#202d3a;--line:#263746;--text:#e8f1f7;--muted:#8fa7b8;--aqua:#6ab3f3;--aqua2:#3390ec;--danger:#df5b68}
 body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;height:100dvh;display:flex;flex-direction:column}header{margin-bottom:10px;border-radius:12px;background:#17212b;border:0;box-shadow:none;padding:10px 16px}.logo{color:#61aeea}.layout{flex:1;min-height:0;grid-template-columns: minmax(260px,330px) minmax(0,1fr);gap:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid #263746}.sidebar{height:100%;overflow:auto;border:0;border-right:1px solid var(--line);border-radius:0;background:#17212b}.chat{height:100%;min-height:0;border:0;border-radius:0;background:#0e1621}.chathead{padding:10px 16px;border-bottom:1px solid var(--line)}.messages{background-color:#0e1621;background-image:radial-gradient(#9bb6c20b 1px,transparent 1px);background-size:18px 18px;padding:18px clamp(12px,4vw,60px)}.msg{background:#182533;border:0;border-radius:14px 14px 14px 4px;box-shadow:none;padding:9px 12px}.msg.mine{background:#2b5278;border-radius:14px 14px 4px 14px}.msg b{color:#91caff}.msg small{color:#b4c9d8}.user{background:transparent;border:0;border-radius:10px;padding:11px}.user:hover,.user.active{background:#202d3a;border:0}.avatar{background:#3390ec;color:white}.send{border-top:1px solid var(--line);padding:10px 12px}.send input{background:#17212b;border:0;border-radius:22px;padding:13px 17px}.send .btn{border-radius:22px;min-width:42px;height:42px}.btn{background:#3390ec;color:white}.btn.secondary{background:#263746;color:#dceaf5}.btn.red{background:#df5b68;color:white}.panel{background:#17212b;border-color:#263746}.chat-image,.chat-video{display:block;max-width:min(360px,65vw);max-height:360px;border-radius:12px;margin:4px 0;object-fit:contain}.video-note{width:190px;height:190px;border-radius:50%;object-fit:cover}.call-card{background:#17212b;border-color:#344b5c}.note-preview-card{background:#17212b;border-color:#344b5c}
 @media(max-width:750px){.app{height:100dvh;padding:0}.app>header{border-radius:0;margin:0}.layout{grid-template-columns:1fr;border-radius:0;border:0}.sidebar{height:auto;max-height:210px;border-right:0;border-bottom:1px solid var(--line)}.chat{height:calc(100dvh - 270px);min-height:300px}.messages{padding:12px 8px}.msg{max-width:92%}.chat-image,.chat-video{max-width:75vw}.send{gap:5px;padding:8px}.send .btn{padding:8px}}
@@ -95,8 +96,7 @@ body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;h
     <input id="editAvatar" placeholder="URL аватарки">
     <button class="btn" id="saveProfileBtn" style="width:100%">Сохранить</button>
     <hr style="border-color:var(--line);margin:18px 0">
-    <h3>Контакты</h3>
-    <button class="btn secondary" id="globalBtn" style="width:100%">🌍 Открыть глобальный чат</button>
+    <h3>Личные чаты</h3><div class="muted">Выбери собеседника, чтобы открыть переписку</div>
     <input id="searchUsers" placeholder="Поиск пользователей...">
     <div id="users"></div>
     <div id="adminPanel" class="admin-box hidden">
@@ -108,7 +108,7 @@ body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;h
 
   <section class="panel chat">
     <div class="chathead">
-      <div><h3 id="chatTitle">🌍 Глобальный чат</h3><div class="muted" id="chatSub">Сообщения для всех пользователей FrOsTy</div></div>
+      <div><h3 id="chatTitle">Выберите собеседника</h3><div class="muted" id="chatSub">Личные сообщения и звонки</div></div>
       <div class="actions"><button class="btn secondary hidden" id="audioCallBtn" title="Аудиозвонок" onclick="startCall('audio')">☎</button><button class="btn secondary hidden" id="videoCallBtn" title="Видеозвонок" onclick="startCall('video')">▣</button><button class="btn secondary" id="refreshBtn" title="Обновить чат">↻</button></div>
     </div>
     <div class="messages" id="messages"></div>
@@ -120,7 +120,7 @@ body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;h
       <input id="messageInput" placeholder="Написать сообщение...">
       <button class="btn" id="sendBtn">➤</button>
     </div>
-    <div class="muted" id="recordHint">Нажми 🎙 или 📹 для начала записи, затем ещё раз для отправки.</div>
+    <div class="muted" id="recordHint">Голосовое: минимум 4 секунды, максимум 120 секунд. Кружок: максимум 60 секунд.</div>
   </section>
 </main>
 </div>
@@ -164,10 +164,10 @@ const MEDIA_BUCKET = "chat-media";
 
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
-let me = null, profile = null, peer = null, mode = "global";
+let me = null, profile = null, peer = null, mode = "private";
 let users = [], bans = new Set(), messageChannel = null;
 let recorder = null, activeStream = null, recordingKind = null, recordedParts = [];
-let loadingMessages = false, authStarting = false, messagePollTimer = null;
+let loadingMessages = false, authStarting = false, messagePollTimer = null, voiceStartedAt = 0, voiceTicker = null;
 
 function toast(message) {
   $("toast").textContent = String(message);
@@ -231,7 +231,13 @@ async function startApp() {
     await loadProfile();
     await loadUsers();
     if (me.id === ADMIN_UID) await loadAdminUsers();
-    await openGlobal();
+    mode = "private";
+    peer = null;
+    $("chatTitle").textContent = "Выберите собеседника";
+    $("chatSub").textContent = "Личные сообщения и звонки";
+    $("messages").replaceChildren();
+    $("audioCallBtn").classList.add("hidden");
+    $("videoCallBtn").classList.add("hidden");
     await checkMyBan();
   } catch (e) {
     toast("Не удалось загрузить FrOsTy: " + safeError(e));
@@ -291,15 +297,6 @@ function drawUsers() {
     $("users").append(el);
   });
 }
-async function openGlobal() {
-  mode = "global"; peer = null;
-  $("audioCallBtn").classList.add("hidden"); $("videoCallBtn").classList.add("hidden");
-  $("chatTitle").textContent = "🌍 Глобальный чат";
-  $("chatSub").textContent = "Сообщения для всех пользователей FrOsTy";
-  drawUsers();
-  await subscribeMessages();
-  await loadMessages();
-}
 async function openPrivate(user) {
   mode = "private"; peer = user;
   $("audioCallBtn").classList.remove("hidden"); $("videoCallBtn").classList.remove("hidden");
@@ -312,8 +309,9 @@ async function openPrivate(user) {
 async function subscribeMessages() {
   if (messagePollTimer) { clearInterval(messagePollTimer); messagePollTimer = null; }
   if (messageChannel) { await db.removeChannel(messageChannel); messageChannel = null; }
-  const table = mode === "global" ? "global_messages" : "private_messages";
-  const channelName = mode === "global" ? "frosty-global-messages" : "frosty-private-" + [me.id, peer.id].sort().join("-");
+  if (!peer || mode !== "private") return;
+  const table = "private_messages";
+  const channelName = "frosty-private-" + [me.id, peer.id].sort().join("-");
   messageChannel = db.channel(channelName).on("postgres_changes",
     { event: "*", schema: "public", table },
     async payload => {
@@ -329,14 +327,10 @@ async function loadMessages() {
   loadingMessages = true;
   try {
     let query;
-    if (mode === "global") {
-      query = db.from("global_messages").select("*").order("created_at", { ascending: true }).limit(150);
-    } else {
-      if (!peer) return;
-      query = db.from("private_messages").select("*")
-        .or("and(sender_id.eq." + me.id + ",receiver_id.eq." + peer.id + "),and(sender_id.eq." + peer.id + ",receiver_id.eq." + me.id + ")")
-        .order("created_at", { ascending: true }).limit(150);
-    }
+    if (!peer || mode !== "private") return;
+    query = db.from("private_messages").select("*")
+      .or("and(sender_id.eq." + me.id + ",receiver_id.eq." + peer.id + "),and(sender_id.eq." + peer.id + ",receiver_id.eq." + me.id + ")")
+      .order("created_at", { ascending: true }).limit(150);
     const { data, error } = await query;
     if (error) throw error;
     $("messages").replaceChildren();
@@ -346,8 +340,8 @@ async function loadMessages() {
   finally { loadingMessages = false; }
 }
 function drawMessage(m) {
-  const own = mode === "global" ? m.user_id === me.id : m.sender_id === me.id;
-  const senderId = mode === "global" ? m.user_id : m.sender_id;
+  const own = m.sender_id === me.id;
+  const senderId = m.sender_id;
   const sender = senderId === me.id ? profile : users.find(u => u.id === senderId);
   const el = document.createElement("div"); el.className = "msg" + (own ? " mine" : "");
   const title = document.createElement("b"); title.textContent = sender?.username || "Пользователь"; el.append(title);
@@ -373,9 +367,8 @@ async function sendText() {
   if (!content) return;
   if (mode === "private" && !peer) return toast("Сначала выбери собеседника");
   $("sendBtn").disabled = true;
-  const result = mode === "global"
-    ? await db.from("global_messages").insert({ user_id: me.id, content, message_type: "text" })
-    : await db.from("private_messages").insert({ sender_id: me.id, receiver_id: peer.id, content, message_type: "text" });
+  if (!peer) return toast("Сначала выбери собеседника");
+  const result = await db.from("private_messages").insert({ sender_id: me.id, receiver_id: peer.id, content, message_type: "text" });
   $("sendBtn").disabled = false;
   if (result.error) return toast("Сообщение не отправлено: " + safeError(result.error));
   $("messageInput").value = "";
@@ -392,6 +385,10 @@ function supportedMime(kind) {
 async function toggleRecording(kind) {
   if (recordingKind) {
     if (recordingKind !== kind) return toast("Сначала закончи текущую запись");
+    if (kind === "voice") {
+      const elapsed = (Date.now() - voiceStartedAt) / 1000;
+      if (elapsed < 4) return toast(`Подожди ещё ${Math.ceil(4-elapsed)} сек. — минимум 4 секунды`);
+    }
     if (recorder && recorder.state === "recording") recorder.stop();
     return;
   }
@@ -405,6 +402,19 @@ async function toggleRecording(kind) {
     const mime = supportedMime(kind);
     recorder = new MediaRecorder(activeStream, mime ? { mimeType: mime } : undefined);
     recordedParts = []; recordingKind = kind;
+    voiceStartedAt = Date.now();
+    if (voiceTicker) clearInterval(voiceTicker);
+    if (kind === "video_note") {
+      voiceTicker = setInterval(() => { if ((Date.now()-voiceStartedAt)/1000 >= 60 && recorder && recorder.state === "recording") recorder.stop(); }, 250);
+    }
+    if (kind === "voice") {
+      voiceTicker = setInterval(() => {
+        const elapsed = Math.floor((Date.now() - voiceStartedAt) / 1000);
+        const left = Math.max(0, 120 - elapsed);
+        $("recordHint").textContent = `Запись голосового: ${elapsed} сек. Осталось ${left} сек. (максимум 2 минуты)`;
+        if (elapsed >= 120 && recorder && recorder.state === "recording") recorder.stop();
+      }, 250);
+    }
     recorder.ondataavailable = event => { if (event.data && event.data.size > 0) recordedParts.push(event.data); };
     recorder.onerror = event => { toast("Ошибка записи: " + (event.error?.message || "неизвестно")); };
     const thisRecorder = recorder;
@@ -417,7 +427,10 @@ async function toggleRecording(kind) {
       if (preview) { preview.pause(); preview.srcObject = null; }
       $("notePreviewModal").classList.add("hidden");
       recorder = null; recordingKind = null; recordedParts = [];
+      if (voiceTicker) { clearInterval(voiceTicker); voiceTicker = null; }
+      const duration = (Date.now() - voiceStartedAt) / 1000;
       updateRecordButtons();
+      if (kind === "voice" && duration < 4) return toast("Голосовое должно длиться хотя бы 4 секунды");
       if (blob.size === 0) return toast("Запись пустая, попробуй ещё раз");
       await uploadMedia(blob, kind);
     };
@@ -425,6 +438,7 @@ async function toggleRecording(kind) {
     updateRecordButtons();
     toast(kind === "voice" ? "Запись голосового началась. Нажми 🎙 ещё раз для отправки." : "Запись видеокружка началась. Нажми 📹 ещё раз для отправки.");
   } catch (e) {
+    if (voiceTicker) { clearInterval(voiceTicker); voiceTicker = null; }
     if (activeStream) activeStream.getTracks().forEach(track => track.stop());
     activeStream = null; recorder = null; recordingKind = null; updateRecordButtons();
     toast("Не удалось начать запись: " + safeError(e));
@@ -435,7 +449,7 @@ function updateRecordButtons() {
   $("videoBtn").textContent = recordingKind === "video_note" ? "⏹" : "📹";
   $("voiceBtn").classList.toggle("recording", recordingKind === "voice");
   $("videoBtn").classList.toggle("recording", recordingKind === "video_note");
-  $("recordHint").textContent = recordingKind ? "Идёт запись. Нажми соответствующую кнопку ещё раз, чтобы отправить." : "Нажми 🎙 или 📹 для начала записи, затем ещё раз для отправки.";
+  $("recordHint").textContent = recordingKind ? "Идёт запись. Нажми соответствующую кнопку ещё раз, чтобы отправить." : "Голосовое: минимум 4 секунды, максимум 120 секунд. Кружок: максимум 60 секунд.";
 }
 async function stopRecording(send) {
   if (!recorder) return;
@@ -443,7 +457,12 @@ async function stopRecording(send) {
     recorder.onstop = null;
     if (activeStream) activeStream.getTracks().forEach(track => track.stop());
     activeStream = null; recorder = null; recordingKind = null; recordedParts = [];
+    if (voiceTicker) { clearInterval(voiceTicker); voiceTicker = null; }
     updateRecordButtons(); return;
+  }
+  if (recordingKind === "voice") {
+    const duration = (Date.now() - voiceStartedAt) / 1000;
+    if (duration < 4) return toast(`Подожди ещё ${Math.ceil(4-duration)} сек. — минимум 4 секунды`);
   }
   if (recorder.state === "recording") recorder.stop();
 }
@@ -462,9 +481,7 @@ async function uploadMedia(blob, kind) {
   const media_url = data?.publicUrl;
   if (!media_url) return toast("Supabase не вернул публичную ссылку на файл");
   const payload = { message_type: kind, media_url, content: "" };
-  const result = mode === "global"
-    ? await db.from("global_messages").insert({ ...payload, user_id: me.id })
-    : await db.from("private_messages").insert({ ...payload, sender_id: me.id, receiver_id: peer.id });
+  const result = await db.from("private_messages").insert({ ...payload, sender_id: me.id, receiver_id: peer.id });
   if (result.error) return toast("Файл загружен, но сообщение не записалось: " + safeError(result.error));
   toast(kind === "voice" ? "Голосовое отправлено" : "Видеокружок отправлен");
   await loadMessages();
@@ -483,7 +500,7 @@ async function sendAttachment(file) {
   const { data } = db.storage.from(MEDIA_BUCKET).getPublicUrl(path);
   const kind = file.type.startsWith("image/") ? "image" : "video";
   const payload = {content:"", message_type:kind, media_url:data.publicUrl};
-  const result = mode === "global" ? await db.from("global_messages").insert({...payload,user_id:me.id}) : await db.from("private_messages").insert({...payload,sender_id:me.id,receiver_id:peer.id});
+  const result = await db.from("private_messages").insert({...payload,sender_id:me.id,receiver_id:peer.id});
   if (result.error) return toast("Файл загружен, но сообщение не записалось: " + safeError(result.error));
   toast("Файл отправлен"); await loadMessages();
 }
@@ -538,7 +555,6 @@ $("registerBtn").addEventListener("click", register);
 $("loginBtn").addEventListener("click", login);
 $("logoutBtn").addEventListener("click", logout);
 $("saveProfileBtn").addEventListener("click", saveProfile);
-$("globalBtn").addEventListener("click", openGlobal);
 $("sendBtn").addEventListener("click", sendText);
 $("messageInput").addEventListener("keydown", e => { if (e.key === "Enter") sendText(); });
 $("voiceBtn").addEventListener("click", () => toggleRecording("voice"));
@@ -582,7 +598,7 @@ addEventListener("resize", resizeSnow); resizeSnow(); snow();
 
 <script>
 // FrOsTy 5.0 — WebRTC звонки. Для стабильной работы в разных сетях рекомендуется TURN.
-const FROSTY_ICE_SERVERS = [{urls:"stun:stun.l.google.com:19302"}];
+const FROSTY_ICE_SERVERS = [{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"}];
 let callPc=null, callLocalStream=null, currentCall=null, incomingCall=null, callCandidates=[];
 let signalInbox=null, signalOutbox=new Map(), callMicMuted=false, callCameraMuted=false, noteStopTimer=null, earlyCallCandidates=new Map();
 let ringContext=null, ringTimer=null, ringOscillators=[];
@@ -628,10 +644,19 @@ startApp=async function(){await _frostyStartApp();await startCallInbox();};
 const _frostyLogout=logout;
 logout=async function(){await endCall(false);if(signalInbox){await db.removeChannel(signalInbox);signalInbox=null;}for(const channel of signalOutbox.values())await db.removeChannel(channel);signalOutbox.clear();await _frostyLogout();};
 async function makeCallPeer(kind){
- callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind==="video"?{facingMode:"user",width:{ideal:720},height:{ideal:480}}:false});
- $("localVideo").srcObject=kind==="video"?callLocalStream:null;
- $("localVideo").parentElement.classList.toggle("hidden",kind!=="video");
+ callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:false});
+ if(kind==="video"){
+  try{
+   const cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:720},height:{ideal:480}}});
+   cameraStream.getVideoTracks().forEach(track=>callLocalStream.addTrack(track));
+  }catch(cameraError){toast("Камера недоступна — звонок продолжится без видео.");}
+ }
+ const hasVideo=callLocalStream.getVideoTracks().length>0;
+ $("localVideo").srcObject=hasVideo?callLocalStream:null;
+ $("localVideo").parentElement.classList.toggle("hidden",!hasVideo);
  $("remoteVideo").parentElement.classList.toggle("hidden",kind!=="video");
+ $("cameraBtn").disabled=!hasVideo;
+ $("cameraBtn").title=hasVideo?"Включить или выключить камеру":"Звонок идёт без камеры";
  callPc=new RTCPeerConnection({iceServers:FROSTY_ICE_SERVERS});callCandidates=[];
  callLocalStream.getTracks().forEach(track=>callPc.addTrack(track,callLocalStream));
  callPc.ontrack=e=>{const stream=e.streams&&e.streams[0];if(!stream)return;if(currentCall?.kind==="video")$("remoteVideo").srcObject=stream;else $("remoteAudio").srcObject=stream;};
@@ -639,7 +664,7 @@ async function makeCallPeer(kind){
  callPc.onconnectionstatechange=()=>{if(!callPc)return;const state=callPc.connectionState;$("callStatus").textContent=state==="connected"?"Связь установлена":"Состояние: "+state;if(state==="failed")toast("Связь не установлена. Для некоторых сетей нужен TURN-сервер.");};
 }
 async function startCall(kind){
- if(!peer)return toast("Сначала открой личный чат.");
+ if(!peer)return toast("Сначала выбери собеседника слева.");
  if(callPc||incomingCall)return toast("Сначала заверши текущий звонок.");
  if(!navigator.mediaDevices?.getUserMedia)return toast("Звонки работают на HTTPS и требуют разрешения камеры/микрофона.");
  currentCall={id:crypto.randomUUID(),peerId:peer.id,kind,initiator:true};
@@ -677,11 +702,12 @@ async function endCall(notify=true){stopRingtone();const c=currentCall;currentCa
  $("localVideo").srcObject=null;$("remoteVideo").srcObject=null;$("remoteAudio").srcObject=null;$("callModal").classList.add("hidden");$("incomingModal").classList.add("hidden");incomingCall=null;callCandidates=[];callMicMuted=callCameraMuted=false;$("muteBtn").textContent="🎙 Выкл. микрофон";$("cameraBtn").textContent="📷 Выкл. камеру";
 }
 function toggleMute(){if(!callLocalStream)return;callMicMuted=!callMicMuted;callLocalStream.getAudioTracks().forEach(t=>t.enabled=!callMicMuted);$("muteBtn").textContent=callMicMuted?"🎙 Включить микрофон":"🎙 Выкл. микрофон";}
-function toggleCamera(){if(!callLocalStream)return;callCameraMuted=!callCameraMuted;callLocalStream.getVideoTracks().forEach(t=>t.enabled=!callCameraMuted);$("cameraBtn").textContent=callCameraMuted?"📷 Включить камеру":"📷 Выкл. камеру";}
+function toggleCamera(){if(!callLocalStream||!callLocalStream.getVideoTracks().length)return toast("В этом звонке нет доступной камеры.");callCameraMuted=!callCameraMuted;callLocalStream.getVideoTracks().forEach(t=>t.enabled=!callCameraMuted);$("cameraBtn").textContent=callCameraMuted?"📷 Включить камеру":"📷 Выкл. камеру";}
 
 // Cancel/stop controls for the live circular-video preview.
 function stopVideoNote(){if(recorder&&recorder.state==="recording")recorder.stop();}
 function cancelVideoNote(){
+ if(voiceTicker){clearInterval(voiceTicker);voiceTicker=null;}
  if(recorder){recorder.onstop=null;try{if(recorder.state!=="inactive")recorder.stop();}catch(e){console.warn(e);}}
  if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null;}
  recorder=null;recordingKind=null;recordedParts=[];
