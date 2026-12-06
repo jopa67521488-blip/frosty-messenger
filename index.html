@@ -61,13 +61,19 @@ header{border-radius:18px;padding:13px 18px}
 .note-preview-card{width:min(430px,100%);background:#192b38;border:1px solid #4b737a;border-radius:20px;padding:16px;text-align:center}
 .note-preview video{width:min(260px,70vw);aspect-ratio:1;object-fit:cover;border-radius:50%;background:#000;border:3px solid var(--aqua)}
 
+
+/* Telegram-inspired FrOsTy layout */
+:root{--bg:#0e1621;--panel:#17212b;--panel2:#202d3a;--line:#263746;--text:#e8f1f7;--muted:#8fa7b8;--aqua:#6ab3f3;--aqua2:#3390ec;--danger:#df5b68}
+body{background:var(--bg);color:var(--text)}.app{max-width:1500px;padding:10px;height:100dvh;display:flex;flex-direction:column}header{margin-bottom:10px;border-radius:12px;background:#17212b;border:0;box-shadow:none;padding:10px 16px}.logo{color:#61aeea}.layout{flex:1;min-height:0;grid-template-columns: minmax(260px,330px) minmax(0,1fr);gap:0;border-radius:12px;overflow:hidden;background:var(--panel);border:1px solid #263746}.sidebar{height:100%;overflow:auto;border:0;border-right:1px solid var(--line);border-radius:0;background:#17212b}.chat{height:100%;min-height:0;border:0;border-radius:0;background:#0e1621}.chathead{padding:10px 16px;border-bottom:1px solid var(--line)}.messages{background-color:#0e1621;background-image:radial-gradient(#9bb6c20b 1px,transparent 1px);background-size:18px 18px;padding:18px clamp(12px,4vw,60px)}.msg{background:#182533;border:0;border-radius:14px 14px 14px 4px;box-shadow:none;padding:9px 12px}.msg.mine{background:#2b5278;border-radius:14px 14px 4px 14px}.msg b{color:#91caff}.msg small{color:#b4c9d8}.user{background:transparent;border:0;border-radius:10px;padding:11px}.user:hover,.user.active{background:#202d3a;border:0}.avatar{background:#3390ec;color:white}.send{border-top:1px solid var(--line);padding:10px 12px}.send input{background:#17212b;border:0;border-radius:22px;padding:13px 17px}.send .btn{border-radius:22px;min-width:42px;height:42px}.btn{background:#3390ec;color:white}.btn.secondary{background:#263746;color:#dceaf5}.btn.red{background:#df5b68;color:white}.panel{background:#17212b;border-color:#263746}.chat-image,.chat-video{display:block;max-width:min(360px,65vw);max-height:360px;border-radius:12px;margin:4px 0;object-fit:contain}.video-note{width:190px;height:190px;border-radius:50%;object-fit:cover}.call-card{background:#17212b;border-color:#344b5c}.note-preview-card{background:#17212b;border-color:#344b5c}
+@media(max-width:750px){.app{height:100dvh;padding:0}.app>header{border-radius:0;margin:0}.layout{grid-template-columns:1fr;border-radius:0;border:0}.sidebar{height:auto;max-height:210px;border-right:0;border-bottom:1px solid var(--line)}.chat{height:calc(100dvh - 270px);min-height:300px}.messages{padding:12px 8px}.msg{max-width:92%}.chat-image,.chat-video{max-width:75vw}.send{gap:5px;padding:8px}.send .btn{padding:8px}}
+
 </style>
 </head>
 <body>
 <canvas id="snow"></canvas>
 <div class="app">
 <header>
-  <div class="logo">❄ <span>FrOsTy</span> 5.0</div>
+  <div class="logo">❄ <span>FrOsTy</span> Messenger</div>
   <div class="muted" id="status">Не в сети</div>
   <button class="btn secondary hidden" id="logoutBtn">Выйти</button>
 </header>
@@ -109,6 +115,8 @@ header{border-radius:18px;padding:13px 18px}
     <div class="send">
       <button class="btn secondary" id="voiceBtn" title="Записать голосовое">🎙</button>
       <button class="btn secondary" id="videoBtn" title="Записать видеокружок">📹</button>
+      <button class="btn secondary" id="attachBtn" title="Прикрепить фото или видео">📎</button>
+      <input id="fileInput" type="file" accept="image/*,video/*" class="hidden">
       <input id="messageInput" placeholder="Написать сообщение...">
       <button class="btn" id="sendBtn">➤</button>
     </div>
@@ -147,78 +155,539 @@ header{border-radius:18px;padding:13px 18px}
 
 <script>
 "use strict";
+
+// Настройки проекта Supabase
 const SUPABASE_URL = "https://ptzyntabuxhymkapsulg.supabase.co";
-// Проверь ключ в Supabase → Project Settings → API Keys. Используется только publishable/anon key.
 const SUPABASE_KEY = "sb_publishable_gxCiXTRK7kEU7ZKFTEcBPw_i_Uqj4kq";
 const ADMIN_UID = "69e42d0c-4237-4134-8284-e27d65623476";
 const MEDIA_BUCKET = "chat-media";
+
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 const $ = id => document.getElementById(id);
-let me=null, profile=null, peer=null, mode="global", users=[], bans=new Set();
-let msgChannel=null, pollTimer=null, callInbox=null, callOutboxes=new Map();
-let recorder=null, recordingStream=null, recordingKind=null, recordingChunks=[];
-let pc=null, localCallStream=null, activeCall=null, incomingCall=null, pendingIce=[], earlyIce=new Map();
-let ringAudio=null, ringTimer=null, busy=false, isBanned=false;
-const ICE_SERVERS=[{urls:"stun:stun.l.google.com:19302"}]; // Для надёжных звонков между разными сетями добавьте TURN.
+let me = null, profile = null, peer = null, mode = "global";
+let users = [], bans = new Set(), messageChannel = null;
+let recorder = null, activeStream = null, recordingKind = null, recordedParts = [];
+let loadingMessages = false, authStarting = false, messagePollTimer = null;
 
-function toast(s){const el=$("toast");el.textContent=String(s);el.style.display="block";clearTimeout(toast._t);toast._t=setTimeout(()=>el.style.display="none",4500)}
-function errText(e){return e?.message||String(e)||"Неизвестная ошибка"}
-function setAvatar(el,p){el.replaceChildren();if(p?.avatar_url){const im=document.createElement("img");im.src=p.avatar_url;im.alt="Аватар";im.onerror=()=>el.textContent=(p.username||"F").slice(0,1).toUpperCase();el.append(im)}else el.textContent=(p?.username||"F").slice(0,1).toUpperCase()}
-function showAuth(){ $("authPanel").classList.remove("hidden");$("main").classList.add("hidden");$("logoutBtn").classList.add("hidden");$("status").textContent="Не в сети" }
-function stopStream(s){s?.getTracks().forEach(t=>{try{t.stop()}catch{}})}
-async function register(){const email=$("email").value.trim(),password=$("password").value,username=$("username").value.trim();if(!email||!password||!username)return toast("Заполни почту, пароль и имя");if(password.length<6)return toast("Пароль должен быть не короче 6 символов");const {data,error}=await db.auth.signUp({email,password});if(error)return toast(errText(error));if(data.user){const r=await db.from("profiles").upsert({id:data.user.id,username},{onConflict:"id"});if(r.error)toast("Аккаунт создан, ошибка профиля: "+errText(r.error));else toast(data.session?"Регистрация завершена":"Проверь почту для подтверждения")}}
-async function login(){const email=$("email").value.trim(),password=$("password").value;if(!email||!password)return toast("Введи почту и пароль");const {error}=await db.auth.signInWithPassword({email,password});if(error)toast(errText(error))}
-async function logout(){await endCall(false);await stopRecording(false);if(msgChannel)await db.removeChannel(msgChannel);if(callInbox)await db.removeChannel(callInbox);for(const c of callOutboxes.values())await db.removeChannel(c);callOutboxes.clear();await db.auth.signOut();me=null;profile=null;peer=null;showAuth()}
-async function startApp(){if(!me||busy)return;busy=true;try{$("authPanel").classList.add("hidden");$("main").classList.remove("hidden");$("logoutBtn").classList.remove("hidden");$("status").textContent="● В сети";$("adminPanel").classList.toggle("hidden",me.id!==ADMIN_UID);await loadProfile();await checkBan();await loadUsers();if(me.id===ADMIN_UID)await loadAdminUsers();await openGlobal();await setupCallInbox()}catch(e){toast("Ошибка запуска: "+errText(e))}finally{busy=false}}
-async function loadProfile(){let {data,error}=await db.from("profiles").select("id,username,avatar_url").eq("id",me.id).maybeSingle();if(error)throw error;if(!data){const r=await db.from("profiles").upsert({id:me.id,username:(me.email||"user").split("@")[0]},{onConflict:"id"}).select().single();if(r.error)throw r.error;data=r.data}profile=data;$("myName").textContent=data.username||"Пользователь";$("editName").value=data.username||"";$("editAvatar").value=data.avatar_url||"";setAvatar($("myAvatar"),data)}
-async function saveProfile(){const username=$("editName").value.trim(),avatar_url=$("editAvatar").value.trim();if(!username)return toast("Введи имя");const {error}=await db.from("profiles").upsert({id:me.id,username,avatar_url},{onConflict:"id"});if(error)return toast(errText(error));await loadProfile();await loadUsers();toast("Профиль сохранён")}
-async function loadUsers(){const {data,error}=await db.from("profiles").select("id,username,avatar_url").order("username");if(error)throw error;users=(data||[]).filter(x=>x.id!==me.id);drawUsers()}
-function drawUsers(){const q=$("searchUsers").value.toLowerCase();$("users").replaceChildren();users.filter(u=>(u.username||"").toLowerCase().includes(q)).forEach(u=>{const el=document.createElement("div");el.className="user"+(mode==="private"&&peer?.id===u.id?" active":"");const av=document.createElement("div");av.className="avatar";setAvatar(av,u);const box=document.createElement("div"),name=document.createElement("b"),sub=document.createElement("div");name.textContent=u.username||"Пользователь";sub.className="muted";sub.textContent="Личные сообщения";box.append(name,sub);el.append(av,box);el.onclick=()=>openPrivate(u);$("users").append(el)})}
-async function checkBan(){const {data,error}=await db.from("user_bans").select("reason").eq("user_id",me.id).maybeSingle();if(error){console.warn(error);return}isBanned=!!data;["sendBtn","voiceBtn","videoBtn"].forEach(id=>$(id).disabled=isBanned);if(data)toast("Аккаунт заблокирован: "+(data.reason||"без указания причины"))}
-async function openGlobal(){mode="global";peer=null;$("audioCallBtn").classList.add("hidden");$("videoCallBtn").classList.add("hidden");$("chatTitle").textContent="🌍 Глобальный чат";$("chatSub").textContent="Сообщения для всех пользователей FrOsTy";drawUsers();await subscribeMessages();await loadMessages()}
-async function openPrivate(u){mode="private";peer=u;$("audioCallBtn").classList.remove("hidden");$("videoCallBtn").classList.remove("hidden");$("chatTitle").textContent="✉ "+(u.username||"Пользователь");$("chatSub").textContent="Личная переписка";drawUsers();await subscribeMessages();await loadMessages()}
-async function subscribeMessages(){if(pollTimer)clearInterval(pollTimer);if(msgChannel)await db.removeChannel(msgChannel);const table=mode==="global"?"global_messages":"private_messages";const topic=mode==="global"?"fr-global":"fr-private-"+[me.id,peer.id].sort().join("-");msgChannel=db.channel(topic).on("postgres_changes",{event:"*",schema:"public",table},()=>loadMessages()).subscribe(s=>{if(s==="CHANNEL_ERROR"||s==="TIMED_OUT")console.warn("Realtime недоступен; работает polling")});pollTimer=setInterval(()=>{if(document.visibilityState==="visible")loadMessages()},5000)}
-async function loadMessages(){if(!me||loadMessages.running)return;loadMessages.running=true;try{let q;if(mode==="global")q=db.from("global_messages").select("*").order("created_at",{ascending:true}).limit(150);else if(peer)q=db.from("private_messages").select("*").or(`and(sender_id.eq.${me.id},receiver_id.eq.${peer.id}),and(sender_id.eq.${peer.id},receiver_id.eq.${me.id})`).order("created_at",{ascending:true}).limit(150);else return;const {data,error}=await q;if(error)throw error;const box=$("messages"),nearBottom=box.scrollHeight-box.scrollTop-box.clientHeight<100;box.replaceChildren();(data||[]).forEach(drawMessage);if(nearBottom||!box.dataset.loaded)scrollDown();box.dataset.loaded="1"}catch(e){toast("Ошибка загрузки сообщений: "+errText(e))}finally{loadMessages.running=false}}
-function drawMessage(m){const mine=mode==="global"?m.user_id===me.id:m.sender_id===me.id,sid=mode==="global"?m.user_id:m.sender_id,sender=sid===me.id?profile:users.find(u=>u.id===sid);const el=document.createElement("div");el.className="msg"+(mine?" mine":"");const title=document.createElement("b");title.textContent=sender?.username||"Пользователь";el.append(title);if(m.media_url){if(m.message_type==="voice"||m.message_type==="audio"){const a=document.createElement("audio");a.controls=true;a.preload="metadata";a.src=m.media_url;el.append(a)}else if(m.message_type==="video_note"){const v=document.createElement("video");v.className="video-note";v.src=m.media_url;v.controls=true;v.playsInline=true;v.preload="metadata";el.append(v)}else if(m.message_type==="image"||m.message_type==="photo"){const im=document.createElement("img");im.src=m.media_url;im.alt="Фото";im.style.cssText="max-width:260px;max-height:300px;border-radius:12px;display:block";el.append(im)}else if(m.message_type==="video"){const v=document.createElement("video");v.src=m.media_url;v.controls=true;v.playsInline=true;v.style.maxWidth="280px";el.append(v)}}if(m.content){const text=document.createElement("div");text.textContent=m.content;el.append(text)}const time=document.createElement("small");time.textContent=m.created_at?new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"";el.append(time);$("messages").append(el)}
-function scrollDown(){$("messages").scrollTop=$("messages").scrollHeight}
-async function insertMessage(payload){if(isBanned)return toast("Аккаунт заблокирован");if(mode==="private"&&!peer)return toast("Выбери собеседника");const result=mode==="global"?await db.from("global_messages").insert({...payload,user_id:me.id}):await db.from("private_messages").insert({...payload,sender_id:me.id,receiver_id:peer.id});if(result.error)throw result.error;await loadMessages()}
-async function sendText(){const content=$("messageInput").value.trim();if(!content)return;$("sendBtn").disabled=true;try{await insertMessage({content,message_type:"text"});$("messageInput").value=""}catch(e){toast("Сообщение не отправлено: "+errText(e))}finally{$("sendBtn").disabled=isBanned}}
-function mimeFor(kind){const list=kind==="voice"?["audio/webm;codecs=opus","audio/webm","audio/ogg;codecs=opus","audio/mp4"]:["video/webm;codecs=vp8,opus","video/webm","video/mp4"];return list.find(x=>MediaRecorder.isTypeSupported?.(x))||""}
-async function toggleRecording(kind){if(recordingKind){if(recordingKind!==kind)return toast("Сначала заверши текущую запись");if(recorder?.state==="recording")recorder.stop();return}if(isBanned)return toast("Аккаунт заблокирован");if(mode==="private"&&!peer)return toast("Выбери собеседника");if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return toast("Запись доступна в современном браузере через HTTPS");try{recordingStream=await navigator.mediaDevices.getUserMedia(kind==="voice"?{audio:true}:{audio:true,video:{facingMode:"user",width:{ideal:480},height:{ideal:480}}});if(kind==="video_note"){$("notePreviewModal").classList.remove("hidden");$("notePreviewVideo").srcObject=recordingStream}const mime=mimeFor(kind);recorder=new MediaRecorder(recordingStream,mime?{mimeType:mime}:undefined);recordingKind=kind;recordingChunks=[];const current=recorder;current.ondataavailable=e=>{if(e.data?.size)recordingChunks.push(e.data)};current.onerror=e=>toast("Ошибка записи: "+errText(e.error));current.onstop=async()=>{const blob=new Blob(recordingChunks,{type:current.mimeType||(kind==="voice"?"audio/webm":"video/webm")});stopStream(recordingStream);recordingStream=null;const preview=$("notePreviewVideo");preview.pause();preview.srcObject=null;$("notePreviewModal").classList.add("hidden");recorder=null;recordingKind=null;recordingChunks=[];updateRecordButtons();if(blob.size)await uploadMedia(blob,kind);else toast("Запись пустая")};current.start(400);updateRecordButtons();toast(kind==="voice"?"Запись голосового началась — нажми 🎙 ещё раз для отправки":"Запись кружка началась — нажми «Отправить кружок»") }catch(e){stopStream(recordingStream);recordingStream=null;recorder=null;recordingKind=null;updateRecordButtons();toast("Не удалось начать запись: "+errText(e))}}
-function updateRecordButtons(){$("voiceBtn").textContent=recordingKind==="voice"?"⏹":"🎙";$ ("videoBtn").textContent=recordingKind==="video_note"?"⏹":"📹";$("voiceBtn").classList.toggle("recording",recordingKind==="voice");$("videoBtn").classList.toggle("recording",recordingKind==="video_note");$("recordHint").textContent=recordingKind?"Идёт запись…":"Нажми 🎙 или 📹 для записи"}
-async function stopRecording(send){if(!recorder)return;if(!send){recorder.onstop=null;try{if(recorder.state!=="inactive")recorder.stop()}catch{}stopStream(recordingStream);recordingStream=null;recorder=null;recordingKind=null;recordingChunks=[];$("notePreviewModal").classList.add("hidden");$("notePreviewVideo").srcObject=null;updateRecordButtons()}else if(recorder.state==="recording")recorder.stop()}
-async function uploadMedia(blob,kind){try{toast("Загружаю файл…");const ext=blob.type.includes("mp4")?"mp4":blob.type.includes("ogg")?"ogg":"webm";const path=`${me.id}/${Date.now()}-${crypto.randomUUID()}.${ext}`;const {error}=await db.storage.from(MEDIA_BUCKET).upload(path,blob,{contentType:blob.type||"application/octet-stream",cacheControl:"3600",upsert:false});if(error)throw error;const {data}=db.storage.from(MEDIA_BUCKET).getPublicUrl(path);if(!data?.publicUrl)throw new Error("Не получена публичная ссылка Storage");await insertMessage({content:"",message_type:kind,media_url:data.publicUrl});toast(kind==="voice"?"Голосовое отправлено":"Видеокружок отправлен")}catch(e){toast("Файл загружен/сообщение не отправлено: "+errText(e)+". Проверь типы message_type и RLS")}}
-function addAttachmentControl(){const input=document.createElement("input");input.type="file";input.accept="image/*,video/*";input.id="mediaFileInput";input.hidden=true;$("messageInput").parentElement.insertBefore(input,$("messageInput"));const b=document.createElement("button");b.className="btn secondary";b.type="button";b.textContent="＋";b.title="Фото или видео";b.onclick=()=>input.click();$("messageInput").parentElement.insertBefore(b,$("messageInput"));input.addEventListener("change",async()=>{const f=input.files?.[0];if(!f)return;if(f.size>50*1024*1024)return toast("Файл больше 50 МБ");await uploadMedia(f,f.type.startsWith("image/")?"image":"video");input.value=""})}
-async function loadAdminUsers(){if(me?.id!==ADMIN_UID)return;const [p,b]=await Promise.all([db.from("profiles").select("id,username").order("username"),db.from("user_bans").select("user_id,reason")]);if(p.error)return toast(errText(p.error));if(b.error)return toast(errText(b.error));bans=new Set((b.data||[]).map(x=>x.user_id));const q=$("adminSearch").value.toLowerCase();$("adminUsers").replaceChildren();(p.data||[]).filter(u=>u.id!==ADMIN_UID&&((u.username||"").toLowerCase().includes(q)||u.id.toLowerCase().includes(q))).forEach(u=>{const row=document.createElement("div");row.className="admin-user";const info=document.createElement("div"),name=document.createElement("b"),state=document.createElement("div"),btn=document.createElement("button");name.textContent=u.username||"Без имени";state.className="muted";state.textContent=bans.has(u.id)?"Заблокирован":"Активен";btn.className="btn "+(bans.has(u.id)?"secondary":"red");btn.textContent=bans.has(u.id)?"Разбанить":"Бан";btn.onclick=()=>bans.has(u.id)?unbanUser(u.id):banUser(u.id);info.append(name,state);row.append(info,btn);$("adminUsers").append(row)})}
-async function banUser(id){if(me?.id!==ADMIN_UID||id===ADMIN_UID)return toast("Нет прав");const reason=prompt("Причина блокировки")||"Нарушение правил";const {error}=await db.from("user_bans").upsert({user_id:id,reason,banned_by:me.id},{onConflict:"user_id"});if(error)return toast(errText(error));await loadAdminUsers();toast("Пользователь заблокирован")}
-async function unbanUser(id){if(me?.id!==ADMIN_UID)return;const {error}=await db.from("user_bans").delete().eq("user_id",id);if(error)return toast(errText(error));await loadAdminUsers();toast("Блокировка снята")}
+function toast(message) {
+  $("toast").textContent = String(message);
+  $("toast").style.display = "block";
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => $("toast").style.display = "none", 4000);
+}
+function showAuth() {
+  $("authPanel").classList.remove("hidden");
+  $("main").classList.add("hidden");
+  $("logoutBtn").classList.add("hidden");
+  $("status").textContent = "Не в сети";
+}
+function setAvatar(el, p) {
+  el.replaceChildren();
+  if (p && p.avatar_url) {
+    const img = document.createElement("img");
+    img.src = p.avatar_url; img.alt = "Аватар";
+    img.onerror = () => { el.textContent = (p.username || "F").slice(0,1).toUpperCase(); };
+    el.appendChild(img);
+  } else el.textContent = ((p && p.username) || "F").slice(0,1).toUpperCase();
+}
+function safeError(error) {
+  return error?.message || "Неизвестная ошибка Supabase";
+}
+async function register() {
+  const email = $("email").value.trim();
+  const password = $("password").value;
+  const username = $("username").value.trim();
+  if (!email || !password || !username) return toast("Заполни почту, пароль и имя");
+  if (password.length < 6) return toast("Пароль должен содержать минимум 6 символов");
+  const { data, error } = await db.auth.signUp({ email, password });
+  if (error) return toast(safeError(error));
+  if (data.user) {
+    const { error: profileError } = await db.from("profiles").upsert({ id: data.user.id, username }, { onConflict: "id" });
+    if (profileError) toast("Аккаунт создан, но профиль не сохранился: " + safeError(profileError));
+    else toast(data.session ? "Регистрация успешна" : "Проверь почту для подтверждения регистрации");
+  }
+}
+async function login() {
+  const email = $("email").value.trim(), password = $("password").value;
+  if (!email || !password) return toast("Введи почту и пароль");
+  const { error } = await db.auth.signInWithPassword({ email, password });
+  if (error) toast(safeError(error));
+}
+async function logout() {
+  await stopRecording(false);
+  if (messageChannel) { await db.removeChannel(messageChannel); messageChannel = null; }
+  await db.auth.signOut();
+  me = null; profile = null; peer = null; showAuth();
+}
+async function startApp() {
+  if (!me || authStarting) return;
+  authStarting = true;
+  try {
+    $("authPanel").classList.add("hidden");
+    $("main").classList.remove("hidden");
+    $("logoutBtn").classList.remove("hidden");
+    $("status").textContent = "● В сети";
+    $("adminPanel").classList.toggle("hidden", me.id !== ADMIN_UID);
+    await loadProfile();
+    await loadUsers();
+    if (me.id === ADMIN_UID) await loadAdminUsers();
+    await openGlobal();
+    await checkMyBan();
+  } catch (e) {
+    toast("Не удалось загрузить FrOsTy: " + safeError(e));
+  } finally { authStarting = false; }
+}
+async function checkMyBan() {
+  const { data, error } = await db.from("user_bans").select("reason").eq("user_id", me.id).maybeSingle();
+  if (error) { console.warn("Проверка блокировки:", error.message); return; }
+  if (data) {
+    $("sendBtn").disabled = true; $("voiceBtn").disabled = true; $("videoBtn").disabled = true;
+    toast("Этот аккаунт заблокирован. Причина: " + (data.reason || "не указана"));
+  } else {
+    $("sendBtn").disabled = false; $("voiceBtn").disabled = false; $("videoBtn").disabled = false;
+  }
+}
+async function loadProfile() {
+  let { data, error } = await db.from("profiles").select("id,username,avatar_url").eq("id", me.id).maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    const username = (me.email || "user").split("@")[0];
+    const result = await db.from("profiles").upsert({ id: me.id, username }, { onConflict: "id" }).select().single();
+    if (result.error) throw result.error;
+    data = result.data;
+  }
+  profile = data;
+  $("myName").textContent = profile.username || "Пользователь";
+  $("editName").value = profile.username || "";
+  $("editAvatar").value = profile.avatar_url || "";
+  setAvatar($("myAvatar"), profile);
+}
+async function saveProfile() {
+  const username = $("editName").value.trim();
+  const avatar_url = $("editAvatar").value.trim();
+  if (!username) return toast("Введи имя");
+  const { error } = await db.from("profiles").upsert({ id: me.id, username, avatar_url }, { onConflict: "id" });
+  if (error) return toast(safeError(error));
+  await loadProfile(); await loadUsers();
+  toast("Профиль сохранён");
+}
+async function loadUsers() {
+  const { data, error } = await db.from("profiles").select("id,username,avatar_url").order("username");
+  if (error) throw error;
+  users = (data || []).filter(u => u.id !== me.id);
+  drawUsers();
+}
+function drawUsers() {
+  const q = $("searchUsers").value.toLowerCase();
+  $("users").replaceChildren();
+  users.filter(u => (u.username || "").toLowerCase().includes(q)).forEach(u => {
+    const el = document.createElement("div");
+    el.className = "user" + (peer?.id === u.id && mode === "private" ? " active" : "");
+    const av = document.createElement("div"); av.className = "avatar"; setAvatar(av, u);
+    const label = document.createElement("div");
+    const name = document.createElement("b"); name.textContent = u.username || "Пользователь";
+    const sub = document.createElement("div"); sub.className = "muted"; sub.textContent = "Личные сообщения";
+    label.append(name, sub); el.append(av, label); el.onclick = () => openPrivate(u);
+    $("users").append(el);
+  });
+}
+async function openGlobal() {
+  mode = "global"; peer = null;
+  $("audioCallBtn").classList.add("hidden"); $("videoCallBtn").classList.add("hidden");
+  $("chatTitle").textContent = "🌍 Глобальный чат";
+  $("chatSub").textContent = "Сообщения для всех пользователей FrOsTy";
+  drawUsers();
+  await subscribeMessages();
+  await loadMessages();
+}
+async function openPrivate(user) {
+  mode = "private"; peer = user;
+  $("audioCallBtn").classList.remove("hidden"); $("videoCallBtn").classList.remove("hidden");
+  $("chatTitle").textContent = "✉ " + (user.username || "Пользователь");
+  $("chatSub").textContent = "Личная переписка";
+  drawUsers();
+  await subscribeMessages();
+  await loadMessages();
+}
+async function subscribeMessages() {
+  if (messagePollTimer) { clearInterval(messagePollTimer); messagePollTimer = null; }
+  if (messageChannel) { await db.removeChannel(messageChannel); messageChannel = null; }
+  const table = mode === "global" ? "global_messages" : "private_messages";
+  const channelName = mode === "global" ? "frosty-global-messages" : "frosty-private-" + [me.id, peer.id].sort().join("-");
+  messageChannel = db.channel(channelName).on("postgres_changes",
+    { event: "*", schema: "public", table },
+    async payload => {
+      if (payload.eventType === "INSERT" || payload.eventType === "DELETE") await loadMessages();
+    }).subscribe(status => {
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") toast("Realtime не подключился. Включено периодическое обновление.");
+    });
+  // Резервное обновление, если Realtime временно не доставил событие.
+  messagePollTimer = setInterval(() => { if (document.visibilityState === "visible") loadMessages(); }, 5000);
+}
+async function loadMessages() {
+  if (!me || loadingMessages) return;
+  loadingMessages = true;
+  try {
+    let query;
+    if (mode === "global") {
+      query = db.from("global_messages").select("*").order("created_at", { ascending: true }).limit(150);
+    } else {
+      if (!peer) return;
+      query = db.from("private_messages").select("*")
+        .or("and(sender_id.eq." + me.id + ",receiver_id.eq." + peer.id + "),and(sender_id.eq." + peer.id + ",receiver_id.eq." + me.id + ")")
+        .order("created_at", { ascending: true }).limit(150);
+    }
+    const { data, error } = await query;
+    if (error) throw error;
+    $("messages").replaceChildren();
+    for (const msg of (data || [])) drawMessage(msg);
+    scrollDown();
+  } catch (e) { toast("Не удалось загрузить сообщения: " + safeError(e)); }
+  finally { loadingMessages = false; }
+}
+function drawMessage(m) {
+  const own = mode === "global" ? m.user_id === me.id : m.sender_id === me.id;
+  const senderId = mode === "global" ? m.user_id : m.sender_id;
+  const sender = senderId === me.id ? profile : users.find(u => u.id === senderId);
+  const el = document.createElement("div"); el.className = "msg" + (own ? " mine" : "");
+  const title = document.createElement("b"); title.textContent = sender?.username || "Пользователь"; el.append(title);
+  if (m.media_url && m.message_type === "voice") {
+    const audio = document.createElement("audio"); audio.controls = true; audio.preload = "metadata"; audio.src = m.media_url; el.append(audio);
+  } else if (m.media_url && m.message_type === "video_note") {
+    const video = document.createElement("video"); video.className = "video-note"; video.src = m.media_url;
+    video.controls = true; video.playsInline = true; video.preload = "metadata"; el.append(video);
+  } else if (m.media_url && ["image","photo"].includes(m.message_type)) {
+    const img = document.createElement("img"); img.src = m.media_url; img.alt = "Изображение"; img.loading = "lazy"; img.className = "chat-image"; el.append(img);
+  } else if (m.media_url && m.message_type === "video") {
+    const video = document.createElement("video"); video.src = m.media_url; video.controls = true; video.playsInline = true; video.preload = "metadata"; video.className = "chat-video"; el.append(video);
+  }
+  if (m.content) { const body = document.createElement("div"); body.textContent = m.content; el.append(body); }
+  if (!m.content && !m.media_url) { const body = document.createElement("div"); body.textContent = "[Пустое сообщение]"; el.append(body); }
+  const time = document.createElement("small");
+  time.textContent = m.created_at ? new Date(m.created_at).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "";
+  el.append(time); $("messages").append(el);
+}
+function scrollDown() { $("messages").scrollTop = $("messages").scrollHeight; }
+async function sendText() {
+  const content = $("messageInput").value.trim();
+  if (!content) return;
+  if (mode === "private" && !peer) return toast("Сначала выбери собеседника");
+  $("sendBtn").disabled = true;
+  const result = mode === "global"
+    ? await db.from("global_messages").insert({ user_id: me.id, content, message_type: "text" })
+    : await db.from("private_messages").insert({ sender_id: me.id, receiver_id: peer.id, content, message_type: "text" });
+  $("sendBtn").disabled = false;
+  if (result.error) return toast("Сообщение не отправлено: " + safeError(result.error));
+  $("messageInput").value = "";
+  await loadMessages();
+}
 
-// Звонки: signaling через Supabase Realtime Broadcast, медиа — WebRTC.
-const callTopic=id=>"fr-call-"+id;
-async function outbox(id){if(callOutboxes.has(id))return callOutboxes.get(id);const c=db.channel(callTopic(id));await new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(new Error("Таймаут канала звонка")),10000);c.subscribe(s=>{if(s==="SUBSCRIBED"){clearTimeout(t);resolve()}else if(s==="CHANNEL_ERROR"||s==="TIMED_OUT"){clearTimeout(t);reject(new Error("Канал звонка недоступен"))}})});callOutboxes.set(id,c);return c}
-async function signal(to,payload){const c=await outbox(to);const {error}=await c.send({type:"broadcast",event:"signal",payload:{...payload,from:me.id,to}});if(error)throw error}
-async function setupCallInbox(){if(callInbox)await db.removeChannel(callInbox);callInbox=db.channel(callTopic(me.id)).on("broadcast",{event:"signal"},({payload})=>{if(payload?.to===me.id&&payload.from!==me.id)handleSignal(payload)}).subscribe(s=>{if(s==="CHANNEL_ERROR"||s==="TIMED_OUT")toast("Не подключены входящие звонки")})}
-function ringtone(){stopRingtone();try{ringAudio=new (window.AudioContext||window.webkitAudioContext)();const beep=()=>{if(!ringAudio)return;[660,880].forEach(f=>{const o=ringAudio.createOscillator(),g=ringAudio.createGain();o.frequency.value=f;g.gain.setValueAtTime(.001,ringAudio.currentTime);g.gain.exponentialRampToValueAtTime(.08,ringAudio.currentTime+.03);g.gain.exponentialRampToValueAtTime(.001,ringAudio.currentTime+.25);o.connect(g);g.connect(ringAudio.destination);o.start();o.stop(ringAudio.currentTime+.27)})};beep();ringTimer=setInterval(beep,1100)}catch(e){console.warn(e)}}
-function stopRingtone(){if(ringTimer)clearInterval(ringTimer);ringTimer=null;if(ringAudio){ringAudio.close().catch(()=>{});ringAudio=null}}
-async function createPeer(kind){localCallStream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind==="video"?{facingMode:"user"}:false});$("localVideo").srcObject=kind==="video"?localCallStream:null;$("localVideo").parentElement.classList.toggle("hidden",kind!=="video");$("remoteVideo").parentElement.classList.toggle("hidden",kind!=="video");pc=new RTCPeerConnection({iceServers:ICE_SERVERS});localCallStream.getTracks().forEach(t=>pc.addTrack(t,localCallStream));pc.ontrack=e=>{const s=e.streams?.[0];if(!s)return;if(activeCall?.kind==="video")$("remoteVideo").srcObject=s;else $("remoteAudio").srcObject=s};pc.onicecandidate=e=>{if(e.candidate&&activeCall)signal(activeCall.peerId,{type:"ice",callId:activeCall.id,candidate:e.candidate}).catch(err=>toast(errText(err)))};pc.onconnectionstatechange=()=>{$("callStatus").textContent="Состояние: "+pc.connectionState;if(pc.connectionState==="failed")toast("Не удалось установить связь. Может потребоваться TURN-сервер")}}
-async function startCall(kind){if(!peer)return toast("Открой личный чат");if(pc||incomingCall)return toast("Звонок уже активен");if(!navigator.mediaDevices?.getUserMedia)return toast("Звонки доступны по HTTPS с разрешением микрофона");try{activeCall={id:crypto.randomUUID(),peerId:peer.id,kind};await createPeer(kind);const offer=await pc.createOffer();await pc.setLocalDescription(offer);await signal(peer.id,{type:"offer",callId:activeCall.id,kind,offer});$("callTitle").textContent=kind==="video"?"Видеозвонок":"Аудиозвонок";$("callStatus").textContent="Вызов…";$("callModal").classList.remove("hidden")}catch(e){toast("Не удалось начать звонок: "+errText(e));await endCall(false)}}
-async function handleSignal(p){try{if(p.type==="offer"){if(pc||incomingCall){await signal(p.from,{type:"reject",callId:p.callId});return}incomingCall={from:p.from,callId:p.callId,kind:p.kind||"audio",offer:p.offer,candidates:earlyIce.get(p.callId)||[]};earlyIce.delete(p.callId);const u=users.find(x=>x.id===p.from);$("incomingText").textContent=(u?.username||"Пользователь")+(p.kind==="video"?" звонит по видеосвязи":" звонит");$("incomingModal").classList.remove("hidden");ringtone();return}if(p.type==="ice"&&(!activeCall||p.callId!==activeCall.id)){const a=earlyIce.get(p.callId)||[];a.push(p.candidate);earlyIce.set(p.callId,a);return}if(!activeCall||p.callId!==activeCall.id||p.from!==activeCall.peerId)return;if(p.type==="answer"&&pc){await pc.setRemoteDescription(p.answer);await flushIce()}else if(p.type==="ice"&&p.candidate){if(pc.remoteDescription)await pc.addIceCandidate(p.candidate);else pendingIce.push(p.candidate)}else if(p.type==="reject"){toast("Собеседник отклонил звонок");await endCall(false)}else if(p.type==="hangup"){toast("Собеседник завершил звонок");await endCall(false)}}catch(e){toast("Ошибка звонка: "+errText(e))}}
-async function flushIce(){for(const c of pendingIce){try{await pc.addIceCandidate(c)}catch(e){console.warn(e)}}pendingIce=[]}
-async function answerCall(){if(!incomingCall)return;stopRingtone();const c=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");activeCall={id:c.callId,peerId:c.from,kind:c.kind};try{await createPeer(c.kind);await pc.setRemoteDescription(c.offer);pendingIce.push(...c.candidates);await flushIce();const answer=await pc.createAnswer();await pc.setLocalDescription(answer);await signal(c.from,{type:"answer",callId:c.callId,answer});$("callTitle").textContent=c.kind==="video"?"Видеозвонок":"Аудиозвонок";$("callStatus").textContent="Подключаемся…";$("callModal").classList.remove("hidden")}catch(e){toast("Не удалось принять звонок: "+errText(e));await endCall(false)}}
-async function rejectCall(){if(!incomingCall)return;stopRingtone();const c=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");try{await signal(c.from,{type:"reject",callId:c.callId})}catch(e){console.warn(e)}}
-async function endCall(notify=true){stopRingtone();const c=activeCall;activeCall=null;if(notify&&c)try{await signal(c.peerId,{type:"hangup",callId:c.id})}catch(e){console.warn(e)}if(pc){pc.ontrack=pc.onicecandidate=pc.onconnectionstatechange=null;pc.close();pc=null}stopStream(localCallStream);localCallStream=null;$("localVideo").srcObject=null;$("remoteVideo").srcObject=null;$("remoteAudio").srcObject=null;$("callModal").classList.add("hidden");$("incomingModal").classList.add("hidden");incomingCall=null;pendingIce=[]}
-function toggleMute(){if(!localCallStream)return;const t=localCallStream.getAudioTracks();t.forEach(x=>x.enabled=!x.enabled);$("muteBtn").textContent=t.some(x=>x.enabled)?"🎙 Выкл. микрофон":"🎙 Включить микрофон"}
-function toggleCamera(){if(!localCallStream)return;const t=localCallStream.getVideoTracks();t.forEach(x=>x.enabled=!x.enabled);$("cameraBtn").textContent=t.some(x=>x.enabled)?"📷 Выкл. камеру":"📷 Включить камеру"}
-function stopVideoNote(){if(recorder?.state==="recording")recorder.stop()}
-function cancelVideoNote(){if(recordingKind==="video_note")stopRecording(false)}
+// Голосовые и видеокружки: одна активная запись за раз, отдельный поток и MIME-тип.
+function supportedMime(kind) {
+  const types = kind === "voice"
+    ? ["audio/webm;codecs=opus", "audio/webm", "audio/ogg;codecs=opus", "audio/mp4"]
+    : ["video/webm;codecs=vp8,opus", "video/webm", "video/mp4"];
+  return types.find(t => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
+}
+async function toggleRecording(kind) {
+  if (recordingKind) {
+    if (recordingKind !== kind) return toast("Сначала закончи текущую запись");
+    if (recorder && recorder.state === "recording") recorder.stop();
+    return;
+  }
+  if (mode === "private" && !peer) return toast("Сначала выбери собеседника");
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) return toast("Браузер не поддерживает запись. Открой сайт по HTTPS в актуальном Chrome.");
+  try {
+    activeStream = await navigator.mediaDevices.getUserMedia(kind === "voice"
+      ? { audio: true }
+      : { audio: true, video: { facingMode: "user", width: { ideal: 480 }, height: { ideal: 480 } } });
+    if (kind === "video_note") { $("notePreviewModal").classList.remove("hidden"); $("notePreviewVideo").srcObject = activeStream; }
+    const mime = supportedMime(kind);
+    recorder = new MediaRecorder(activeStream, mime ? { mimeType: mime } : undefined);
+    recordedParts = []; recordingKind = kind;
+    recorder.ondataavailable = event => { if (event.data && event.data.size > 0) recordedParts.push(event.data); };
+    recorder.onerror = event => { toast("Ошибка записи: " + (event.error?.message || "неизвестно")); };
+    const thisRecorder = recorder;
+    thisRecorder.onstop = async () => {
+      const actualMime = thisRecorder.mimeType || (kind === "voice" ? "audio/webm" : "video/webm");
+      const blob = new Blob(recordedParts, { type: actualMime });
+      if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+      activeStream = null;
+      const preview = $("notePreviewVideo");
+      if (preview) { preview.pause(); preview.srcObject = null; }
+      $("notePreviewModal").classList.add("hidden");
+      recorder = null; recordingKind = null; recordedParts = [];
+      updateRecordButtons();
+      if (blob.size === 0) return toast("Запись пустая, попробуй ещё раз");
+      await uploadMedia(blob, kind);
+    };
+    recorder.start(500);
+    updateRecordButtons();
+    toast(kind === "voice" ? "Запись голосового началась. Нажми 🎙 ещё раз для отправки." : "Запись видеокружка началась. Нажми 📹 ещё раз для отправки.");
+  } catch (e) {
+    if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+    activeStream = null; recorder = null; recordingKind = null; updateRecordButtons();
+    toast("Не удалось начать запись: " + safeError(e));
+  }
+}
+function updateRecordButtons() {
+  $("voiceBtn").textContent = recordingKind === "voice" ? "⏹" : "🎙";
+  $("videoBtn").textContent = recordingKind === "video_note" ? "⏹" : "📹";
+  $("voiceBtn").classList.toggle("recording", recordingKind === "voice");
+  $("videoBtn").classList.toggle("recording", recordingKind === "video_note");
+  $("recordHint").textContent = recordingKind ? "Идёт запись. Нажми соответствующую кнопку ещё раз, чтобы отправить." : "Нажми 🎙 или 📹 для начала записи, затем ещё раз для отправки.";
+}
+async function stopRecording(send) {
+  if (!recorder) return;
+  if (!send) {
+    recorder.onstop = null;
+    if (activeStream) activeStream.getTracks().forEach(track => track.stop());
+    activeStream = null; recorder = null; recordingKind = null; recordedParts = [];
+    updateRecordButtons(); return;
+  }
+  if (recorder.state === "recording") recorder.stop();
+}
+async function uploadMedia(blob, kind) {
+  if (!me) return toast("Сначала войди в аккаунт");
+  if (mode === "private" && !peer) return toast("Собеседник не выбран");
+  const ext = blob.type.includes("mp4") ? "mp4" : blob.type.includes("ogg") ? "ogg" : "webm";
+  const path = me.id + "/" + Date.now() + "-" + Math.random().toString(36).slice(2, 8) + "." + ext;
+  toast("Загружаю медиафайл...");
+  const { error: uploadError } = await db.storage.from(MEDIA_BUCKET).upload(path, blob, {
+    contentType: blob.type || (kind === "voice" ? "audio/webm" : "video/webm"),
+    cacheControl: "3600", upsert: false
+  });
+  if (uploadError) return toast("Ошибка загрузки файла: " + safeError(uploadError));
+  const { data } = db.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+  const media_url = data?.publicUrl;
+  if (!media_url) return toast("Supabase не вернул публичную ссылку на файл");
+  const payload = { message_type: kind, media_url, content: "" };
+  const result = mode === "global"
+    ? await db.from("global_messages").insert({ ...payload, user_id: me.id })
+    : await db.from("private_messages").insert({ ...payload, sender_id: me.id, receiver_id: peer.id });
+  if (result.error) return toast("Файл загружен, но сообщение не записалось: " + safeError(result.error));
+  toast(kind === "voice" ? "Голосовое отправлено" : "Видеокружок отправлен");
+  await loadMessages();
+}
 
-$("registerBtn").addEventListener("click",register);$("loginBtn").addEventListener("click",login);$("logoutBtn").addEventListener("click",logout);$("saveProfileBtn").addEventListener("click",saveProfile);$("globalBtn").addEventListener("click",openGlobal);$("sendBtn").addEventListener("click",sendText);$("messageInput").addEventListener("keydown",e=>{if(e.key==="Enter")sendText()});$("voiceBtn").addEventListener("click",()=>toggleRecording("voice"));$("videoBtn").addEventListener("click",()=>toggleRecording("video_note"));$("refreshBtn").addEventListener("click",loadMessages);$("searchUsers").addEventListener("input",drawUsers);$("adminSearch").addEventListener("input",loadAdminUsers);
-addAttachmentControl();
-db.auth.onAuthStateChange((_event,session)=>{const u=session?.user||null;if(u&&u.id!==me?.id){me=u;setTimeout(startApp,0)}else if(!u&&me){me=null;profile=null;showAuth()}});
-(async()=>{const {data,error}=await db.auth.getSession();if(error)toast(errText(error));me=data.session?.user||null;if(me)await startApp();else showAuth()})();
-// Snow background decoration.
-const canvas=$("snow"),ctx=canvas.getContext("2d");let flakes=[];function resizeSnow(){canvas.width=innerWidth;canvas.height=innerHeight;flakes=Array.from({length:55},()=>({x:Math.random()*canvas.width,y:Math.random()*canvas.height,r:Math.random()*2+1,s:Math.random()+.3}))}function snow(){ctx.clearRect(0,0,canvas.width,canvas.height);ctx.fillStyle="rgba(190,245,245,.45)";flakes.forEach(f=>{ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();f.y+=f.s;f.x+=Math.sin(f.y/30)*.3;if(f.y>canvas.height){f.y=-5;f.x=Math.random()*canvas.width}});requestAnimationFrame(snow)}addEventListener("resize",resizeSnow);resizeSnow();snow();
+async function sendAttachment(file) {
+  if (!file || !me) return;
+  if (mode === "private" && !peer) return toast("Сначала выбери собеседника");
+  if (!file.type.startsWith("image/") && !file.type.startsWith("video/")) return toast("Можно отправлять только фото и видео");
+  if (file.size > 50 * 1024 * 1024) return toast("Файл больше 50 МБ");
+  const ext = (file.name.split(".").pop() || (file.type.startsWith("image/") ? "jpg" : "mp4")).replace(/[^a-z0-9]/gi, "").slice(0,8);
+  const path = me.id + "/" + Date.now() + "-" + crypto.randomUUID() + "." + ext;
+  toast("Загружаю файл...");
+  const { error: upErr } = await db.storage.from(MEDIA_BUCKET).upload(path, file, {contentType:file.type, cacheControl:"3600", upsert:false});
+  if (upErr) return toast("Ошибка загрузки: " + safeError(upErr));
+  const { data } = db.storage.from(MEDIA_BUCKET).getPublicUrl(path);
+  const kind = file.type.startsWith("image/") ? "image" : "video";
+  const payload = {content:"", message_type:kind, media_url:data.publicUrl};
+  const result = mode === "global" ? await db.from("global_messages").insert({...payload,user_id:me.id}) : await db.from("private_messages").insert({...payload,sender_id:me.id,receiver_id:peer.id});
+  if (result.error) return toast("Файл загружен, но сообщение не записалось: " + safeError(result.error));
+  toast("Файл отправлен"); await loadMessages();
+}
 
+// Администрирование. Реальная защита прав выполняется SQL-политиками и триггером, не только скрытием кнопок.
+async function loadAdminUsers() {
+  if (me.id !== ADMIN_UID) return;
+  const [{ data: profilesData, error: profilesError }, { data: bansData, error: bansError }] = await Promise.all([
+    db.from("profiles").select("id,username,avatar_url").order("username"),
+    db.from("user_bans").select("user_id,reason")
+  ]);
+  if (profilesError) return toast("Не удалось загрузить пользователей: " + safeError(profilesError));
+  if (bansError) return toast("Не удалось загрузить список банов: " + safeError(bansError));
+  bans = new Set((bansData || []).map(b => b.user_id));
+  drawAdminUsers(profilesData || [], bansData || []);
+}
+function drawAdminUsers(profilesData, bansData) {
+  const q = $("adminSearch").value.toLowerCase();
+  const banMap = new Map((bansData || []).map(b => [b.user_id, b.reason || "Причина не указана"]));
+  $("adminUsers").replaceChildren();
+  profilesData.filter(u => u.id !== ADMIN_UID && ((u.username || "").toLowerCase().includes(q) || u.id.toLowerCase().includes(q))).forEach(u => {
+    const row = document.createElement("div"); row.className = "admin-user";
+    const info = document.createElement("div");
+    const name = document.createElement("b"); name.textContent = u.username || "Без имени";
+    const state = document.createElement("div"); state.className = "muted";
+    state.textContent = bans.has(u.id) ? "Заблокирован: " + (banMap.get(u.id) || "") : "Аккаунт активен";
+    info.append(name, state);
+    const button = document.createElement("button"); button.className = "btn " + (bans.has(u.id) ? "secondary" : "red");
+    button.textContent = bans.has(u.id) ? "Разбанить" : "Бан";
+    button.onclick = () => bans.has(u.id) ? unbanUser(u.id) : banUser(u.id);
+    row.append(info, button); $("adminUsers").append(row);
+  });
+}
+async function banUser(userId) {
+  if (me.id !== ADMIN_UID || userId === ADMIN_UID) return toast("Недостаточно прав");
+  const reason = prompt("Причина блокировки (необязательно):") || "Нарушение правил чата";
+  const { error } = await db.from("user_bans").upsert({ user_id: userId, reason, banned_by: me.id }, { onConflict: "user_id" });
+  if (error) return toast("Не удалось заблокировать: " + safeError(error));
+  toast("Пользователь заблокирован");
+  await loadAdminUsers();
+}
+async function unbanUser(userId) {
+  if (me.id !== ADMIN_UID) return toast("Недостаточно прав");
+  const { error } = await db.from("user_bans").delete().eq("user_id", userId);
+  if (error) return toast("Не удалось снять бан: " + safeError(error));
+  toast("Блокировка снята");
+  await loadAdminUsers();
+}
+
+// Обработчики интерфейса
+$("registerBtn").addEventListener("click", register);
+$("loginBtn").addEventListener("click", login);
+$("logoutBtn").addEventListener("click", logout);
+$("saveProfileBtn").addEventListener("click", saveProfile);
+$("globalBtn").addEventListener("click", openGlobal);
+$("sendBtn").addEventListener("click", sendText);
+$("messageInput").addEventListener("keydown", e => { if (e.key === "Enter") sendText(); });
+$("voiceBtn").addEventListener("click", () => toggleRecording("voice"));
+$("attachBtn").addEventListener("click", () => $("fileInput").click());
+$("fileInput").addEventListener("change", async e => { const f=e.target.files?.[0]; if(f) await sendAttachment(f); e.target.value=""; });
+$("videoBtn").addEventListener("click", () => toggleRecording("video_note"));
+$("refreshBtn").addEventListener("click", loadMessages);
+$("searchUsers").addEventListener("input", drawUsers);
+$("adminSearch").addEventListener("input", loadAdminUsers);
+
+db.auth.onAuthStateChange((_event, session) => {
+  const nextUser = session?.user || null;
+  if (nextUser && (!me || nextUser.id !== me.id)) {
+    me = nextUser;
+    setTimeout(() => startApp(), 0);
+  } else if (!nextUser && me) {
+    me = null; profile = null; showAuth();
+  }
+});
+(async () => {
+  const { data, error } = await db.auth.getSession();
+  if (error) toast(safeError(error));
+  me = data.session?.user || null;
+  if (me) await startApp();
+  else showAuth();
+})();
+
+// Небольшой фон со снежинками
+const canvas = $("snow"), ctx = canvas.getContext("2d"); let flakes = [];
+function resizeSnow() {
+  canvas.width = innerWidth; canvas.height = innerHeight;
+  flakes = Array.from({ length: 65 }, () => ({ x: Math.random()*canvas.width, y: Math.random()*canvas.height, r: Math.random()*2+1, s: Math.random()+.3 }));
+}
+function snow() {
+  ctx.clearRect(0,0,canvas.width,canvas.height); ctx.fillStyle = "rgba(190,245,245,.55)";
+  flakes.forEach(f => { ctx.beginPath(); ctx.arc(f.x,f.y,f.r,0,Math.PI*2); ctx.fill(); f.y += f.s; f.x += Math.sin(f.y/30)*.3; if(f.y>canvas.height){f.y=-5;f.x=Math.random()*canvas.width;} });
+  requestAnimationFrame(snow);
+}
+addEventListener("resize", resizeSnow); resizeSnow(); snow();
+</script>
+
+<script>
+// FrOsTy 5.0 — WebRTC звонки. Для стабильной работы в разных сетях рекомендуется TURN.
+const FROSTY_ICE_SERVERS = [{urls:"stun:stun.l.google.com:19302"}];
+let callPc=null, callLocalStream=null, currentCall=null, incomingCall=null, callCandidates=[];
+let signalInbox=null, signalOutbox=new Map(), callMicMuted=false, callCameraMuted=false, noteStopTimer=null, earlyCallCandidates=new Map();
+let ringContext=null, ringTimer=null, ringOscillators=[];
+function startRingtone(){
+ stopRingtone();
+ try{
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  ringContext=new AC();if(ringContext.state==="suspended")ringContext.resume();
+  const playTone=()=>{
+   if(!ringContext)return;
+   [660,880].forEach((freq,i)=>{const osc=ringContext.createOscillator(),gain=ringContext.createGain();osc.type="sine";osc.frequency.value=freq;gain.gain.setValueAtTime(0.0001,ringContext.currentTime);gain.gain.exponentialRampToValueAtTime(0.10,ringContext.currentTime+0.03);gain.gain.setValueAtTime(0.10,ringContext.currentTime+0.18);gain.gain.exponentialRampToValueAtTime(0.0001,ringContext.currentTime+0.24);osc.connect(gain);gain.connect(ringContext.destination);osc.start();osc.stop(ringContext.currentTime+0.26);});
+  };
+  playTone();ringTimer=setInterval(playTone,900);
+ }catch(e){console.warn("Рингтон недоступен:",e);}
+}
+function stopRingtone(){if(ringTimer){clearInterval(ringTimer);ringTimer=null;}if(ringContext){const c=ringContext;ringContext=null;c.close().catch(()=>{});}}
+const callTopic=id=>"frosty-call-inbox-"+id;
+async function getOutbox(id){
+ if(signalOutbox.has(id))return signalOutbox.get(id);
+ const channel=db.channel(callTopic(id));
+ const ready=new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error("Таймаут подключения сигнализации")),10000);
+  channel.subscribe(status=>{if(status==="SUBSCRIBED"){clearTimeout(timer);resolve();}else if(status==="CHANNEL_ERROR"||status==="TIMED_OUT"){clearTimeout(timer);reject(new Error("Не удалось подключить канал звонка"));}});
+ });
+ signalOutbox.set(id,channel);
+ try{await ready;return channel;}catch(e){signalOutbox.delete(id);await db.removeChannel(channel);throw e;}
+}
+async function sendCallSignal(to,payload){
+ const channel=await getOutbox(to);
+ const {error}=await channel.send({type:"broadcast",event:"signal",payload:{...payload,from:me.id,to}});
+ if(error)throw error;
+}
+async function startCallInbox(){
+ if(!me)return;
+ if(signalInbox)await db.removeChannel(signalInbox);
+ signalInbox=db.channel(callTopic(me.id)).on("broadcast",{event:"signal"},async({payload})=>{
+  if(!payload||payload.to!==me.id||payload.from===me.id)return;
+  await handleCallSignal(payload);
+ }).subscribe(status=>{if(status==="CHANNEL_ERROR"||status==="TIMED_OUT")toast("Не удалось подключить входящие звонки.");});
+}
+const _frostyStartApp=startApp;
+startApp=async function(){await _frostyStartApp();await startCallInbox();};
+const _frostyLogout=logout;
+logout=async function(){await endCall(false);if(signalInbox){await db.removeChannel(signalInbox);signalInbox=null;}for(const channel of signalOutbox.values())await db.removeChannel(channel);signalOutbox.clear();await _frostyLogout();};
+async function makeCallPeer(kind){
+ callLocalStream=await navigator.mediaDevices.getUserMedia({audio:true,video:kind==="video"?{facingMode:"user",width:{ideal:720},height:{ideal:480}}:false});
+ $("localVideo").srcObject=kind==="video"?callLocalStream:null;
+ $("localVideo").parentElement.classList.toggle("hidden",kind!=="video");
+ $("remoteVideo").parentElement.classList.toggle("hidden",kind!=="video");
+ callPc=new RTCPeerConnection({iceServers:FROSTY_ICE_SERVERS});callCandidates=[];
+ callLocalStream.getTracks().forEach(track=>callPc.addTrack(track,callLocalStream));
+ callPc.ontrack=e=>{const stream=e.streams&&e.streams[0];if(!stream)return;if(currentCall?.kind==="video")$("remoteVideo").srcObject=stream;else $("remoteAudio").srcObject=stream;};
+ callPc.onicecandidate=e=>{if(e.candidate&&currentCall)sendCallSignal(currentCall.peerId,{type:"ice",callId:currentCall.id,candidate:e.candidate}).catch(err=>toast("Сигнал связи: "+err.message));};
+ callPc.onconnectionstatechange=()=>{if(!callPc)return;const state=callPc.connectionState;$("callStatus").textContent=state==="connected"?"Связь установлена":"Состояние: "+state;if(state==="failed")toast("Связь не установлена. Для некоторых сетей нужен TURN-сервер.");};
+}
+async function startCall(kind){
+ if(!peer)return toast("Сначала открой личный чат.");
+ if(callPc||incomingCall)return toast("Сначала заверши текущий звонок.");
+ if(!navigator.mediaDevices?.getUserMedia)return toast("Звонки работают на HTTPS и требуют разрешения камеры/микрофона.");
+ currentCall={id:crypto.randomUUID(),peerId:peer.id,kind,initiator:true};
+ try{await makeCallPeer(kind);const offer=await callPc.createOffer();await callPc.setLocalDescription(offer);await sendCallSignal(peer.id,{type:"offer",callId:currentCall.id,kind,offer});$("callTitle").textContent=kind==="video"?"Видеозвонок":"Аудиозвонок";$("callStatus").textContent="Вызываем собеседника…";$("callModal").classList.remove("hidden");}
+ catch(e){toast("Не удалось начать звонок: "+e.message);await endCall(false);}
+}
+async function handleCallSignal(p){
+ try{
+  if(p.type==="ice" && (!currentCall || p.callId!==currentCall.id)){const arr=earlyCallCandidates.get(p.callId)||[];arr.push(p.candidate);earlyCallCandidates.set(p.callId,arr);if(incomingCall&&incomingCall.callId===p.callId)incomingCall.candidates=arr;return;}
+  if(p.type==="offer"){
+   if(callPc||incomingCall){await sendCallSignal(p.from,{type:"reject",callId:p.callId});return;}
+   incomingCall={from:p.from,callId:p.callId,kind:p.kind||"audio",offer:p.offer,candidates:earlyCallCandidates.get(p.callId)||[]};earlyCallCandidates.delete(p.callId);
+   startRingtone();
+   const caller=users.find(u=>u.id===p.from);$("incomingText").textContent=(caller?.username||"Пользователь")+(p.kind==="video"?" звонит по видеосвязи":" звонит");$("incomingModal").classList.remove("hidden");return;
+  }
+  if(!currentCall||p.callId!==currentCall.id||p.from!==currentCall.peerId)return;
+  if(p.type==="answer"&&callPc){await callPc.setRemoteDescription(new RTCSessionDescription(p.answer));await flushCallCandidates();}
+  else if(p.type==="ice"&&p.candidate){if(callPc?.remoteDescription)await callPc.addIceCandidate(new RTCIceCandidate(p.candidate));else callCandidates.push(p.candidate);}
+  else if(p.type==="reject"){toast("Собеседник отклонил звонок.");await endCall(false);}
+  else if(p.type==="hangup"){toast("Собеседник завершил звонок.");await endCall(false);}
+ }catch(e){toast("Ошибка звонка: "+e.message);}
+}
+async function flushCallCandidates(){for(const c of callCandidates){try{await callPc.addIceCandidate(new RTCIceCandidate(c));}catch(e){console.warn(e);}}callCandidates=[];}
+async function answerCall(){
+ if(!incomingCall)return;stopRingtone();const call=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");
+ const caller=users.find(u=>u.id===call.from);peer=caller||{id:call.from,username:"Собеседник"};
+ currentCall={id:call.callId,peerId:call.from,kind:call.kind,initiator:false};
+ try{await makeCallPeer(call.kind);await callPc.setRemoteDescription(new RTCSessionDescription(call.offer));callCandidates.push(...(call.candidates||[]));await flushCallCandidates();const answer=await callPc.createAnswer();await callPc.setLocalDescription(answer);await sendCallSignal(call.from,{type:"answer",callId:call.callId,answer});$("callTitle").textContent=call.kind==="video"?"Видеозвонок":"Аудиозвонок";$("callStatus").textContent="Подключаемся…";$("callModal").classList.remove("hidden");}
+ catch(e){toast("Не удалось принять звонок: "+e.message);await endCall(false);}
+}
+async function rejectCall(){if(!incomingCall)return;stopRingtone();const c=incomingCall;incomingCall=null;$("incomingModal").classList.add("hidden");try{await sendCallSignal(c.from,{type:"reject",callId:c.callId});}catch(e){console.warn(e);}}
+async function endCall(notify=true){stopRingtone();const c=currentCall;currentCall=null;if(notify&&c){try{await sendCallSignal(c.peerId,{type:"hangup",callId:c.id});}catch(e){console.warn(e);}}
+ if(callPc){callPc.ontrack=callPc.onicecandidate=callPc.onconnectionstatechange=null;callPc.close();callPc=null;}
+ if(callLocalStream){callLocalStream.getTracks().forEach(t=>t.stop());callLocalStream=null;}
+ $("localVideo").srcObject=null;$("remoteVideo").srcObject=null;$("remoteAudio").srcObject=null;$("callModal").classList.add("hidden");$("incomingModal").classList.add("hidden");incomingCall=null;callCandidates=[];callMicMuted=callCameraMuted=false;$("muteBtn").textContent="🎙 Выкл. микрофон";$("cameraBtn").textContent="📷 Выкл. камеру";
+}
+function toggleMute(){if(!callLocalStream)return;callMicMuted=!callMicMuted;callLocalStream.getAudioTracks().forEach(t=>t.enabled=!callMicMuted);$("muteBtn").textContent=callMicMuted?"🎙 Включить микрофон":"🎙 Выкл. микрофон";}
+function toggleCamera(){if(!callLocalStream)return;callCameraMuted=!callCameraMuted;callLocalStream.getVideoTracks().forEach(t=>t.enabled=!callCameraMuted);$("cameraBtn").textContent=callCameraMuted?"📷 Включить камеру":"📷 Выкл. камеру";}
+
+// Cancel/stop controls for the live circular-video preview.
+function stopVideoNote(){if(recorder&&recorder.state==="recording")recorder.stop();}
+function cancelVideoNote(){
+ if(recorder){recorder.onstop=null;try{if(recorder.state!=="inactive")recorder.stop();}catch(e){console.warn(e);}}
+ if(activeStream){activeStream.getTracks().forEach(t=>t.stop());activeStream=null;}
+ recorder=null;recordingKind=null;recordedParts=[];
+ const preview=$("notePreviewVideo");if(preview){preview.pause();preview.srcObject=null;}
+ $("notePreviewModal").classList.add("hidden");updateRecordButtons();
+}
 </script>
 
 </body>
