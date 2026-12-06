@@ -1,586 +1,223 @@
+-- FrOsTy 4.0: схема сообщений, блокировок, RLS и Storage
+-- Выполняй в Supabase -> SQL Editor. Не вставляй service_role key в HTML.
 
-<!DOCTYPE html>
-<html lang="ru">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>FrOsTy 3.0</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<style>
-*{box-sizing:border-box}
-:root{
- --aqua:#85CECB;
- --aqua2:#55B8B8;
- --bg:#101D29;
- --panel:#192B38;
- --panel2:#223B49;
- --line:#355461;
- --text:#F2FFFF;
-}
-body{margin:0;background:var(--bg);color:var(--text);font-family:Arial,sans-serif}
-button,input{font:inherit}
-button{border:0;cursor:pointer}
-#snow{position:fixed;inset:0;pointer-events:none;z-index:0}
-.app{position:relative;z-index:1;max-width:1400px;margin:auto;padding:16px}
-header{
- display:flex;align-items:center;justify-content:space-between;
- background:var(--panel);border:1px solid var(--line);
- border-radius:17px;padding:14px 20px;margin-bottom:15px;gap:10px
-}
-.logo{font-size:26px;font-weight:bold;color:var(--aqua)}
-.logo span{color:white}
-.muted{color:#9BB8BF;font-size:12px}
-.btn{
- padding:11px 15px;border-radius:11px;
- background:var(--aqua2);color:#082027;font-weight:bold
-}
-.btn:hover{filter:brightness(1.1)}
-.btn.secondary{background:#304C5B;color:white}
-.btn.red{background:#A84F62;color:white}
-input{
- width:100%;padding:13px;border-radius:10px;
- background:#10212C;color:white;border:1px solid var(--line);
- outline:none;margin:5px 0
-}
-input:focus{border-color:var(--aqua)}
-.panel{
- background:var(--panel);border:1px solid var(--line);
- border-radius:17px;padding:16px
-}
-.auth{max-width:400px;margin:90px auto}
-.auth h1{text-align:center;color:var(--aqua)}
-.auth p{text-align:center;color:#9BB8BF}
-.auth button{width:100%;margin-top:8px}
-.layout{display:grid;grid-template-columns:280px 1fr;gap:15px}
-.hidden{display:none!important}
-.sidebar{height:calc(100vh - 115px);overflow:auto}
-h3{margin:5px 0 15px}
-.profile{display:flex;align-items:center;gap:12px;margin-bottom:12px}
-.avatar{
- width:42px;height:42px;border-radius:50%;
- background:var(--aqua);color:#10212C;
- display:grid;place-items:center;overflow:hidden;
- flex-shrink:0;font-weight:bold
-}
-.avatar img{width:100%;height:100%;object-fit:cover}
-.user{
- display:flex;align-items:center;gap:10px;padding:11px;
- background:var(--panel2);border-radius:11px;margin:7px 0;
- cursor:pointer;border:1px solid transparent
-}
-.user:hover,.user.active{border-color:var(--aqua)}
-.chat{height:calc(100vh - 115px);display:flex;flex-direction:column;min-height:450px}
-.chathead{
- display:flex;align-items:center;justify-content:space-between;
- gap:10px;border-bottom:1px solid var(--line);padding-bottom:13px
-}
-.chathead h3{margin:0}
-.actions{display:flex;gap:7px;flex-wrap:wrap}
-.messages{flex:1;overflow:auto;padding:15px 3px;display:flex;flex-direction:column;gap:12px}
-.msg{
- max-width:78%;align-self:flex-start;background:#294553;
- border-radius:15px;padding:11px 13px;overflow-wrap:anywhere
-}
-.msg.mine{align-self:flex-end;background:#397F80}
-.msg b{display:block;font-size:12px;color:#D2FFFF;margin-bottom:5px}
-.msg small{display:block;text-align:right;font-size:10px;color:#D2E7E7;margin-top:6px}
-.msg audio{width:240px;max-width:100%}
-.video-note{
- width:190px;height:190px;max-width:100%;
- object-fit:cover;border-radius:50%;
- background:#07141C;display:block;cursor:pointer
-}
-.send{display:flex;gap:7px;padding-top:10px;border-top:1px solid var(--line)}
-.send input{flex:1;min-width:0;margin:0}
-.send button{min-width:44px}
-.recording{
- outline:3px solid #E46F83;
- animation:pulse 1s infinite alternate
-}
-@keyframes pulse{to{opacity:.55}}
-#callStatus{font-size:12px;color:var(--aqua);padding-top:7px}
-#incomingCall{
- position:fixed;bottom:20px;right:20px;z-index:5;
- background:#1B3945;border:1px solid var(--aqua);
- padding:18px;border-radius:15px;max-width:300px
-}
-#toast{
- position:fixed;bottom:15px;left:50%;transform:translateX(-50%);
- background:#315461;padding:12px 20px;border-radius:10px;
- z-index:10;display:none
-}
-@media(max-width:750px){
- .layout{grid-template-columns:1fr}
- .sidebar{height:auto;max-height:250px}
- .chat{height:65vh}
- .app{padding:8px}
- .msg{max-width:90%}
- header{padding:12px}
- .video-note{width:165px;height:165px}
-}
-</style>
-</head>
-<body>
-<canvas id="snow"></canvas>
-<div class="app">
-<header>
- <div class="logo">❄ <span>FrOsTy</span> 3.0</div>
- <div class="muted" id="status">Не в сети</div>
- <button class="btn secondary hidden" id="logout" onclick="logout()">Выйти</button>
-</header>
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text,
+  avatar_url text,
+  created_at timestamptz not null default now()
+);
 
-<section class="auth panel" id="auth">
- <h1>❄ FrOsTy</h1>
- <p>Твой мессенджер в стиле Aqua Splash</p>
- <input id="email" type="email" placeholder="Электронная почта">
- <input id="password" type="password" placeholder="Пароль">
- <input id="username" placeholder="Имя пользователя для регистрации">
- <button class="btn" onclick="register()">Регистрация</button>
- <button class="btn secondary" onclick="login()">Войти</button>
-</section>
+create table if not exists public.global_messages (
+  id bigint generated by default as identity primary key,
+  user_id uuid not null references auth.users(id) on delete cascade,
+  content text,
+  created_at timestamptz not null default now(),
+  message_type text not null default 'text',
+  media_url text
+);
 
-<main class="layout hidden" id="main">
- <aside class="panel sidebar">
-  <h3>Мой профиль</h3>
-  <div class="profile">
-   <div class="avatar" id="myAvatar">F</div>
-   <div><b id="myName">Пользователь</b><div class="muted">Мой аккаунт</div></div>
-  </div>
-  <input id="editName" placeholder="Новое имя">
-  <input id="editAvatar" placeholder="URL аватарки">
-  <button class="btn" style="width:100%" onclick="saveProfile()">Сохранить</button>
-  <hr style="border-color:var(--line);margin:18px 0">
-  <h3>Контакты</h3>
-  <input id="searchUsers" placeholder="Поиск..." oninput="filterUsers()">
-  <div id="users"></div>
-  <div id="admin" class="hidden">
-   <hr style="border-color:var(--line)">
-   <h3>🛡 Админ-панель</h3>
-   <p class="muted">Режим администратора</p>
-  </div>
- </aside>
+create table if not exists public.private_messages (
+  id bigint generated by default as identity primary key,
+  sender_id uuid not null references auth.users(id) on delete cascade,
+  receiver_id uuid not null references auth.users(id) on delete cascade,
+  content text,
+  created_at timestamptz not null default now(),
+  message_type text not null default 'text',
+  media_url text
+);
 
- <section class="panel chat">
-  <div class="chathead">
-   <div>
-    <h3 id="chatTitle">🌍 Общий чат</h3>
-    <div class="muted" id="chatSub">Все пользователи FrOsTy</div>
-   </div>
-   <div class="actions">
-    <button class="btn secondary" onclick="openGlobal()">🌍</button>
-    <button class="btn" onclick="startCall()">📞</button>
-    <button class="btn red hidden" id="hangup" onclick="endCall()">Завершить</button>
-   </div>
-  </div>
-  <div id="callStatus"></div>
-  <div class="messages" id="messages"></div>
-  <div class="send">
-   <button class="btn secondary" id="voiceBtn" onclick="recordVoice()">🎙</button>
-   <button class="btn secondary" id="videoBtn" onclick="recordVideo()">📹</button>
-   <input id="message" placeholder="Написать сообщение..." onkeydown="if(event.key==='Enter')sendText()">
-   <button class="btn" onclick="sendText()">➤</button>
-  </div>
- </section>
-</main>
-</div>
+alter table public.global_messages
+  add column if not exists content text,
+  add column if not exists user_id uuid references auth.users(id) on delete cascade,
+  add column if not exists created_at timestamptz default now(),
+  add column if not exists message_type text default 'text',
+  add column if not exists media_url text;
 
-<div id="incomingCall" class="hidden">
- <b>📞 Входящий звонок</b>
- <p id="callerName"></p>
- <button class="btn" onclick="answerCall()">Принять</button>
- <button class="btn red" onclick="rejectCall()">Отклонить</button>
-</div>
-<audio id="remoteAudio" autoplay></audio>
-<div id="toast"></div>
+alter table public.private_messages
+  add column if not exists content text,
+  add column if not exists sender_id uuid references auth.users(id) on delete cascade,
+  add column if not exists receiver_id uuid references auth.users(id) on delete cascade,
+  add column if not exists created_at timestamptz default now(),
+  add column if not exists message_type text default 'text',
+  add column if not exists media_url text;
 
-<script>
-const SUPABASE_URL="https://ptzyntabuxhymkapsulg.supabase.co";
-const SUPABASE_KEY="sb_publishable_gxCiXTRK7kEU7ZKFTEcBPw_i_Uqj4kq";
-const ADMIN_UID="69e42d0c-4237-4134-8284-e27d65623476";
-const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+create table if not exists public.user_bans (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  reason text,
+  banned_by uuid references auth.users(id),
+  created_at timestamptz not null default now()
+);
 
-let me=null,profile=null,peer=null,mode="global",users=[];
-let messageChannel=null,callChannel=null,callReady=false;
-let recorder=null,recording=false,voiceParts=[];
-let videoStream=null,pc=null,localStream=null,pendingOffer=null;
+alter table public.profiles enable row level security;
+alter table public.global_messages enable row level security;
+alter table public.private_messages enable row level security;
+alter table public.user_bans enable row level security;
 
-const $=id=>document.getElementById(id);
-function toast(t){
- $("toast").textContent=t;
- $("toast").style.display="block";
- setTimeout(()=>$("toast").style.display="none",3000);
-}
-function showAuth(){
- $("auth").classList.remove("hidden");
- $("main").classList.add("hidden");
- $("logout").classList.add("hidden");
-}
-async function register(){
- const email=$("email").value.trim();
- const password=$("password").value;
- const username=$("username").value.trim();
- if(!email||!password||!username)return toast("Заполни все поля");
- const {data,error}=await db.auth.signUp({email,password});
- if(error)return toast(error.message);
- if(data.user){
-  const {error:e}=await db.from("profiles").upsert({id:data.user.id,username});
-  if(e)return toast(e.message);
- }
- toast("Регистрация отправлена. Если требуется, подтверди почту.");
-}
-async function login(){
- const {error}=await db.auth.signInWithPassword({
-  email:$("email").value.trim(),password:$("password").value
- });
- if(error)toast(error.message);
-}
-async function logout(){
- await endCall();
- await db.auth.signOut();
- me=null;showAuth();
-}
-async function startApp(){
- if(!me)return;
- $("auth").classList.add("hidden");
- $("main").classList.remove("hidden");
- $("logout").classList.remove("hidden");
- $("status").textContent="● В сети";
- if(me.id===ADMIN_UID)$("admin").classList.remove("hidden");
- await loadProfile();
- await loadUsers();
- await openGlobal();
-}
-async function loadProfile(){
- const {data,error}=await db.from("profiles").select("*").eq("id",me.id).maybeSingle();
- if(error)throw error;
- if(!data){
-  const {data:created,error:e}=await db.from("profiles").insert({
-   id:me.id,username:me.email.split("@")[0]
-  }).select().single();
-  if(e)throw e;
-  profile=created;
- }else profile=data;
- $("myName").textContent=profile.username||"Пользователь";
- $("editName").value=profile.username||"";
- $("editAvatar").value=profile.avatar_url||"";
- setAvatar($("myAvatar"),profile);
-}
-function setAvatar(el,p){
- el.innerHTML="";
- if(p.avatar_url){
-  const img=document.createElement("img");
-  img.src=p.avatar_url;img.alt="";
-  el.appendChild(img);
- }else el.textContent=(p.username||"F")[0].toUpperCase();
-}
-async function saveProfile(){
- const username=$("editName").value.trim();
- const avatar_url=$("editAvatar").value.trim();
- if(!username)return toast("Введи имя");
- const {error}=await db.from("profiles").upsert({id:me.id,username,avatar_url});
- if(error)return toast(error.message);
- await loadProfile();await loadUsers();toast("Профиль сохранён");
-}
-async function loadUsers(){
- const {data,error}=await db.from("profiles").select("id,username,avatar_url");
- if(error)return toast(error.message);
- users=(data||[]).filter(u=>u.id!==me.id);
- drawUsers(users);
-}
-function drawUsers(list){
- $("users").innerHTML="";
- list.forEach(u=>{
-  const el=document.createElement("div");
-  el.className="user"+(peer?.id===u.id?" active":"");
-  const av=document.createElement("div");
-  av.className="avatar";setAvatar(av,u);
-  const label=document.createElement("div");
-  const name=document.createElement("b");
-  name.textContent=u.username||"Пользователь";
-  const sub=document.createElement("div");
-  sub.className="muted";sub.textContent="Личные сообщения";
-  label.append(name,sub);el.append(av,label);
-  el.onclick=()=>openPrivate(u);
-  $("users").append(el);
- });
-}
-function filterUsers(){
- const q=$("searchUsers").value.toLowerCase();
- drawUsers(users.filter(u=>(u.username||"").toLowerCase().includes(q)));
-}
-async function openGlobal(){
- mode="global";peer=null;
- $("chatTitle").textContent="🌍 Общий чат";
- $("chatSub").textContent="Все пользователи FrOsTy";
- await subscribeMessages();await loadMessages();
-}
-async function openPrivate(u){
- mode="private";peer=u;
- $("chatTitle").textContent="✉ "+u.username;
- $("chatSub").textContent="Личная переписка";
- drawUsers(users);
- await subscribeMessages();await loadMessages();
- await setupCallChannel();
-}
-async function loadMessages(){
- $("messages").innerHTML="";
- let q;
- if(mode==="global"){
-  q=db.from("global_messages").select("*").order("created_at",{ascending:true}).limit(100);
- }else{
-  q=db.from("private_messages").select("*").or(
-   `and(sender_id.eq.${me.id},receiver_id.eq.${peer.id}),and(sender_id.eq.${peer.id},receiver_id.eq.${me.id})`
-  ).order("created_at",{ascending:true}).limit(100);
- }
- const {data,error}=await q;
- if(error)return toast(error.message);
- for(const m of data||[])await drawMessage(m);
- scrollDown();
-}
-async function drawMessage(m){
- const own=mode==="global"?m.user_id===me.id:m.sender_id===me.id;
- let name=profile.username;
- if(!own){
-  const id=mode==="global"?m.user_id:m.sender_id;
-  name=users.find(x=>x.id===id)?.username||"Пользователь";
- }
- const el=document.createElement("div");
- el.className="msg"+(own?" mine":"");
- const b=document.createElement("b");b.textContent=name;el.append(b);
+-- Policies are recreated by name. Other pre-existing policies are NOT removed.
+drop policy if exists "FrOsTy profiles read" on public.profiles;
+create policy "FrOsTy profiles read" on public.profiles
+for select to authenticated using (true);
 
- if(m.message_type==="voice"&&m.media_url){
-  const audio=document.createElement("audio");
-  audio.controls=true;audio.src=m.media_url;el.append(audio);
- }else if(m.message_type==="video_note"&&m.media_url){
-  const video=document.createElement("video");
-  video.className="video-note";
-  video.src=m.media_url;
-  video.controls=true;
-  video.playsInline=true;
-  video.preload="metadata";
-  el.append(video);
- }else{
-  const text=document.createElement("div");
-  text.textContent=m.content||"";el.append(text);
- }
- const time=document.createElement("small");
- time.textContent=new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
- el.append(time);$("messages").append(el);
-}
-function scrollDown(){$("messages").scrollTop=$("messages").scrollHeight}
-async function subscribeMessages(){
- if(messageChannel)await db.removeChannel(messageChannel);
- const table=mode==="global"?"global_messages":"private_messages";
- messageChannel=db.channel("messages-"+me.id+"-"+table)
- .on("postgres_changes",{event:"INSERT",schema:"public",table},async()=>{
-  await loadMessages();
- }).subscribe();
-}
-async function sendText(){
- const content=$("message").value.trim();
- if(!content)return;
- if(mode==="private"&&!peer)return toast("Выбери собеседника");
- $("message").value="";
- const result=mode==="global"
- ?await db.from("global_messages").insert({user_id:me.id,content})
- :await db.from("private_messages").insert({sender_id:me.id,receiver_id:peer.id,content});
- if(result.error){$("message").value=content;toast(result.error.message)}
-}
+drop policy if exists "FrOsTy profile insert own" on public.profiles;
+create policy "FrOsTy profile insert own" on public.profiles
+for insert to authenticated with check (id = auth.uid());
 
-// ЗАПИСЬ ГОЛОСОВЫХ
-async function recordVoice(){
- if(mode==="private"&&!peer)return toast("Выбери собеседника");
- if(recording&&recorder?.state==="recording"){
-  recorder.stop();recording=false;
-  $("voiceBtn").textContent="🎙";
-  $("voiceBtn").classList.remove("recording");
-  return;
- }
- try{
-  const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-  recorder=new MediaRecorder(stream);
-  voiceParts=[];
-  recorder.ondataavailable=e=>{if(e.data.size)voiceParts.push(e.data)};
-  recorder.onstop=async()=>{
-   stream.getTracks().forEach(t=>t.stop());
-   await uploadMedia(new Blob(voiceParts,{type:recorder.mimeType||"audio/webm"}),"voice");
-  };
-  recorder.start();recording=true;
-  $("voiceBtn").textContent="⏹";
-  $("voiceBtn").classList.add("recording");
-  toast("Запись голосового началась. Нажми ⏹ для отправки");
- }catch(e){toast("Нет доступа к микрофону: "+e.message)}
-}
+drop policy if exists "FrOsTy profile update own" on public.profiles;
+create policy "FrOsTy profile update own" on public.profiles
+for update to authenticated using (id = auth.uid()) with check (id = auth.uid());
 
-// ВИДЕОКРУЖКИ
-async function recordVideo(){
- if(mode==="private"&&!peer)return toast("Выбери собеседника");
- if(recorder&&recorder.state==="recording"){
-  recorder.stop();recording=false;
-  $("videoBtn").textContent="📹";
-  $("videoBtn").classList.remove("recording");
-  return;
- }
- try{
-  videoStream=await navigator.mediaDevices.getUserMedia({
-   video:{facingMode:"user",width:{ideal:480},height:{ideal:480}},
-   audio:true
-  });
-  const mime=[
-   "video/webm;codecs=vp8,opus",
-   "video/webm"
-  ].find(x=>MediaRecorder.isTypeSupported(x));
-  recorder=new MediaRecorder(videoStream,mime?{mimeType:mime}:{});
-  voiceParts=[];
-  recorder.ondataavailable=e=>{if(e.data.size)voiceParts.push(e.data)};
-  recorder.onstop=async()=>{
-   videoStream.getTracks().forEach(t=>t.stop());
-   videoStream=null;
-   const blob=new Blob(voiceParts,{type:recorder.mimeType||"video/webm"});
-   await uploadMedia(blob,"video_note");
-  };
-  recorder.start();
-  recording=true;
-  $("videoBtn").textContent="⏹";
-  $("videoBtn").classList.add("recording");
-  toast("Идёт запись видеокружка. Нажми ⏹ для отправки");
- }catch(e){toast("Не удалось открыть камеру: "+e.message)}
-}
+drop policy if exists "FrOsTy global read" on public.global_messages;
+create policy "FrOsTy global read" on public.global_messages
+for select to authenticated using (true);
 
-async function uploadMedia(blob,type){
- const extension=type==="voice"?"webm":"webm";
- const path=me.id+"/"+Date.now()+"."+extension;
- const {error}=await db.storage.from("chat-media").upload(path,blob,{
-  contentType:blob.type
- });
- if(error)return toast("Ошибка загрузки: "+error.message);
- const {data}=db.storage.from("chat-media").getPublicUrl(path);
- const result=mode==="global"
- ?await db.from("global_messages").insert({
-   user_id:me.id,message_type:type,media_url:data.publicUrl
-  })
- :await db.from("private_messages").insert({
-   sender_id:me.id,receiver_id:peer.id,message_type:type,media_url:data.publicUrl
-  });
- if(result.error)toast(result.error.message);
-}
+drop policy if exists "FrOsTy global insert own" on public.global_messages;
+create policy "FrOsTy global insert own" on public.global_messages
+for insert to authenticated with check (user_id = auth.uid());
 
-// ЗВОНКИ
-function callRoom(){
- return peer?"call-"+[me.id,peer.id].sort().join("-"):null;
-}
-async function setupCallChannel(){
- if(!peer)return;
- if(callChannel)await db.removeChannel(callChannel);
- callReady=false;
- callChannel=db.channel(callRoom());
- callChannel.on("broadcast",{event:"signal"},async({payload})=>{
-  if(payload.to!==me.id)return;
-  await receiveSignal(payload);
- });
- await callChannel.subscribe(s=>{if(s==="SUBSCRIBED")callReady=true});
-}
-async function signal(payload){
- if(!callChannel||!callReady)return toast("Подключение звонка ещё не готово");
- await callChannel.send({
-  type:"broadcast",event:"signal",
-  payload:{...payload,from:me.id,to:peer.id}
- });
-}
-async function prepareConnection(){
- if(!peer)throw new Error("Сначала выбери собеседника");
- if(!callChannel||!callReady)await setupCallChannel();
- localStream=await navigator.mediaDevices.getUserMedia({audio:true});
- pc=new RTCPeerConnection({
-  iceServers:[{urls:"stun:stun.l.google.com:19302"}]
- });
- localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
- pc.ontrack=e=>{$("remoteAudio").srcObject=e.streams[0]};
- pc.onicecandidate=e=>{
-  if(e.candidate)signal({type:"ice",candidate:e.candidate});
- };
- $("hangup").classList.remove("hidden");
- pc.onconnectionstatechange=()=>{
-  $("callStatus").textContent="Состояние: "+pc.connectionState;
-  if(["failed","closed"].includes(pc.connectionState))endCall();
- };
-}
-async function startCall(){
- if(!peer)return toast("Сначала открой личный чат");
- try{
-  await prepareConnection();
-  const offer=await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  await signal({type:"offer",offer});
-  $("callStatus").textContent="Вызов: "+peer.username;
- }catch(e){toast(e.message);await endCall()}
-}
-async function receiveSignal(p){
- try{
-  if(p.type==="offer"){
-   pendingOffer=p.offer;
-   $("callerName").textContent="Входящий звонок от пользователя";
-   $("incomingCall").classList.remove("hidden");
-  }
-  if(p.type==="answer"&&pc)await pc.setRemoteDescription(p.answer);
-  if(p.type==="ice"&&pc&&p.candidate)await pc.addIceCandidate(p.candidate);
-  if(p.type==="reject"){toast("Звонок отклонён");await endCall()}
-  if(p.type==="hangup"){toast("Звонок завершён");await endCall()}
- }catch(e){toast("Ошибка звонка: "+e.message)}
-}
-async function answerCall(){
- $("incomingCall").classList.add("hidden");
- try{
-  await prepareConnection();
-  await pc.setRemoteDescription(pendingOffer);
-  const answer=await pc.createAnswer();
-  await pc.setLocalDescription(answer);
-  await signal({type:"answer",answer});
- }catch(e){toast(e.message);await endCall()}
-}
-async function rejectCall(){
- $("incomingCall").classList.add("hidden");
- await signal({type:"reject"});
- pendingOffer=null;
-}
-async function endCall(){
- if(pc){pc.close();pc=null}
- if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
- $("remoteAudio").srcObject=null;
- $("hangup").classList.add("hidden");
- $("callStatus").textContent="";
-}
-db.auth.onAuthStateChange((_event,session)=>{
- me=session?.user||null;
- if(me)startApp().catch(e=>toast(e.message));
- else showAuth();
-});
-(async()=>{
- const {data}=await db.auth.getSession();
- me=data.session?.user||null;
- if(me)await startApp().catch(e=>toast(e.message));
-})();
+drop policy if exists "FrOsTy private read participants" on public.private_messages;
+create policy "FrOsTy private read participants" on public.private_messages
+for select to authenticated using (sender_id = auth.uid() or receiver_id = auth.uid());
 
-// Снежинки
-const c=$("snow"),ctx=c.getContext("2d");let flakes=[];
-function resize(){
- c.width=innerWidth;c.height=innerHeight;
- flakes=Array.from({length:75},()=>({
-  x:Math.random()*c.width,y:Math.random()*c.height,
-  r:Math.random()*2+1,s:Math.random()+.3
- }));
-}
-function snow(){
- ctx.clearRect(0,0,c.width,c.height);
- ctx.fillStyle="rgba(190,245,245,.65)";
- flakes.forEach(f=>{
-  ctx.beginPath();ctx.arc(f.x,f.y,f.r,0,Math.PI*2);ctx.fill();
-  f.y+=f.s;f.x+=Math.sin(f.y/30)*.3;
-  if(f.y>c.height){f.y=-5;f.x=Math.random()*c.width}
- });
- requestAnimationFrame(snow);
-}
-addEventListener("resize",resize);resize();snow();
-</script>
-</body>
-</html>
+drop policy if exists "FrOsTy private insert sender" on public.private_messages;
+create policy "FrOsTy private insert sender" on public.private_messages
+for insert to authenticated with check (sender_id = auth.uid() and receiver_id <> auth.uid());
+
+-- Restrictive policies prevent broader permissive policies from exposing private chats
+-- or allowing a user to write as someone else.
+drop policy if exists "FrOsTy private read restriction" on public.private_messages;
+create policy "FrOsTy private read restriction" on public.private_messages
+as restrictive for select to authenticated
+using (sender_id = auth.uid() or receiver_id = auth.uid());
+
+drop policy if exists "FrOsTy global insert restriction" on public.global_messages;
+create policy "FrOsTy global insert restriction" on public.global_messages
+as restrictive for insert to authenticated
+with check (user_id = auth.uid());
+
+drop policy if exists "FrOsTy private insert restriction" on public.private_messages;
+create policy "FrOsTy private insert restriction" on public.private_messages
+as restrictive for insert to authenticated
+with check (sender_id = auth.uid() and receiver_id <> auth.uid());
+
+-- Ban list: users can see only their own ban status; only the designated admin can manage bans.
+drop policy if exists "FrOsTy ban read own or admin" on public.user_bans;
+create policy "FrOsTy ban read own or admin" on public.user_bans
+for select to authenticated
+using (
+  user_id = auth.uid()
+  or auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid
+);
+
+drop policy if exists "FrOsTy ban admin insert" on public.user_bans;
+create policy "FrOsTy ban admin insert" on public.user_bans
+for insert to authenticated
+with check (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid);
+
+drop policy if exists "FrOsTy ban admin update" on public.user_bans;
+create policy "FrOsTy ban admin update" on public.user_bans
+for update to authenticated
+using (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid)
+with check (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid);
+
+drop policy if exists "FrOsTy ban admin delete" on public.user_bans;
+create policy "FrOsTy ban admin delete" on public.user_bans
+for delete to authenticated
+using (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid);
+
+-- Enforce bans in PostgreSQL itself (not just in the webpage).
+create or replace function public.frosty_reject_banned_message()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  sender uuid;
+begin
+  if tg_table_name = 'global_messages' then
+    sender := new.user_id;
+  else
+    sender := new.sender_id;
+  end if;
+
+  if exists (select 1 from public.user_bans where user_id = sender) then
+    raise exception 'Этот аккаунт заблокирован и не может отправлять сообщения';
+  end if;
+
+  return new;
+end;
+$$;
+
+drop trigger if exists frosty_block_banned_global on public.global_messages;
+create trigger frosty_block_banned_global
+before insert on public.global_messages
+for each row execute function public.frosty_reject_banned_message();
+
+drop trigger if exists frosty_block_banned_private on public.private_messages;
+create trigger frosty_block_banned_private
+before insert on public.private_messages
+for each row execute function public.frosty_reject_banned_message();
+
+-- Storage bucket. This matches the HTML getPublicUrl() implementation.
+insert into storage.buckets (id, name, public, file_size_limit)
+values ('chat-media', 'chat-media', true, 52428800)
+on conflict (id) do update set public = true, file_size_limit = 52428800;
+
+drop policy if exists "FrOsTy media upload own folder" on storage.objects;
+create policy "FrOsTy media upload own folder" on storage.objects
+for insert to authenticated
+with check (
+  bucket_id = 'chat-media'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "FrOsTy media public read" on storage.objects;
+create policy "FrOsTy media public read" on storage.objects
+for select to public
+using (bucket_id = 'chat-media');
+
+-- Enable realtime for both message tables.
+do $$
+begin
+  alter publication supabase_realtime add table public.global_messages;
+exception when duplicate_object then null;
+when undefined_object then raise notice 'Publication supabase_realtime not found; enable Realtime for the tables in Dashboard.';
+end $$;
+
+do $$
+begin
+  alter publication supabase_realtime add table public.private_messages;
+exception when duplicate_object then null;
+when undefined_object then raise notice 'Publication supabase_realtime not found; enable Realtime for the tables in Dashboard.';
+end $$;
+
+notify pgrst, 'reload schema';
+
+-- Дополнительные RESTRICTIVE-политики: другие permissive-политики не смогут
+-- случайно дать обычным пользователям доступ к управлению банами.
+drop policy if exists "FrOsTy ban select restriction" on public.user_bans;
+create policy "FrOsTy ban select restriction" on public.user_bans
+as restrictive for select to authenticated
+using (
+  user_id = auth.uid()
+  or auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid
+);
+
+drop policy if exists "FrOsTy ban insert restriction" on public.user_bans;
+create policy "FrOsTy ban insert restriction" on public.user_bans
+as restrictive for insert to authenticated
+with check (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid);
+
+drop policy if exists "FrOsTy ban update restriction" on public.user_bans;
+create policy "FrOsTy ban update restriction" on public.user_bans
+as restrictive for update to authenticated
+using (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid)
+with check (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid);
+
+drop policy if exists "FrOsTy ban delete restriction" on public.user_bans;
+create policy "FrOsTy ban delete restriction" on public.user_bans
+as restrictive for delete to authenticated
+using (auth.uid() = '69e42d0c-4237-4134-8284-e27d65623476'::uuid);
+
+notify pgrst, 'reload schema';
